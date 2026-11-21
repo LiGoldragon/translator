@@ -2282,7 +2282,7 @@ rec {
           {
             name = "translator";
             packageId = "translator";
-            features = [ "text" "unix" ];
+            usesDefaultFeatures = false;
           }
         ];
         devDependencies = [
@@ -2313,6 +2313,12 @@ rec {
             packageId = "tokio";
             usesDefaultFeatures = false;
             features = [ "process" "time" ];
+          }
+          {
+            name = "translator";
+            packageId = "translator";
+            usesDefaultFeatures = false;
+            features = [ "datom" ];
           }
         ];
 
