@@ -4,9 +4,9 @@
   inputs = {
     base.url = "github:LiGoldragon/build-base";
     # The generator that regenerates each committed Ethos generation for its
-    # check: 30.0.1, the one the nexus crates are generated with.
+    # check: 31.1.3, the one the nexus crates are generated with.
     ethos-zero = {
-      url = "github:LiGoldragon/ethos-zero/2999292dc67c8608e54d32c333c550b29153cbff";
+      url = "github:LiGoldragon/ethos-zero/446d5f15ae2f619c64f9d55f589f6a127062aeb1";
       inputs.base.follows = "base";
     };
   };
@@ -35,7 +35,7 @@
           generated = name: declaration: committed:
             pkgs.runCommand "translator-${name}-generated" { inherit generator declaration committed; } ''
               temporary="$(mktemp -d)"
-              "$generator/bin/ethos-zero" "Generate.{ $declaration $temporary }" | grep -q '^Generated'
+              "$generator/bin/ethos-zero" "Generate.{ [ $declaration ] $temporary }" | grep -q '^Generated'
               cmp "$temporary/$(basename "$declaration" .ethos).rs" "$committed"
               touch "$out"
             '';
