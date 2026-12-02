@@ -75,6 +75,10 @@ pub fn read_frame(input: &mut impl Read, limit: usize) -> Result<Frame, Error> {
     validate_limit(limit)?;
     let mut prefix = [0_u8; 4];
     input.read_exact(&mut prefix)?;
+    read_body(input, prefix, limit)
+}
+
+fn read_body(input: &mut impl Read, prefix: [u8; 4], limit: usize) -> Result<Frame, Error> {
     let total = usize::try_from(u32::from_be_bytes(prefix)).map_err(|_| Error::InvalidLength)?;
     if total < HEADER_BYTES { return Err(Error::InvalidLength); }
     if total > limit { return Err(Error::TooLarge); }
@@ -108,12 +112,7 @@ pub fn read_frame_after_idle(
     }
     let mut progressing = DeadlineStream::new(stream, progress_timeout)?;
     progressing.read_exact(&mut prefix[1..])?;
-    let total = usize::try_from(u32::from_be_bytes(prefix)).map_err(|_| Error::InvalidLength)?;
-    if total < HEADER_BYTES { return Err(Error::InvalidLength); }
-    if total > limit { return Err(Error::TooLarge); }
-    let mut body = vec![0_u8; total];
-    progressing.read_exact(&mut body)?;
-    Ok(Some(Frame { lane: body[0], kind: body[1], payload: body.split_off(HEADER_BYTES) }))
+    read_body(&mut progressing, prefix, limit).map(Some)
 }
 
 pub fn write_frame(output: &mut impl Write, frame: &Frame, limit: usize) -> Result<(), Error> {

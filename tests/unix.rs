@@ -11,6 +11,39 @@ fn frame_limit_is_checked_before_body_allocation() {
 }
 
 #[test]
+fn ready_and_idle_readers_apply_the_same_frame_bounds() {
+    use std::os::unix::net::UnixStream;
+
+    fn idle(bytes: &[u8]) -> Result<Option<Frame>, Error> {
+        let (reader, mut writer) = UnixStream::pair().unwrap();
+        writer.write_all(bytes).unwrap();
+        drop(writer);
+        read_frame_after_idle(reader, Duration::from_secs(1), 5)
+    }
+
+    for (prefix, too_large) in [(0_u32, false), (1, false), (6, true)] {
+        let bytes = prefix.to_be_bytes();
+        let ready = read_frame(&mut bytes.as_slice(), 5).unwrap_err();
+        let idle = idle(&bytes).unwrap_err();
+        for error in [ready, idle] {
+            match (too_large, error) {
+                (false, Error::InvalidLength) | (true, Error::TooLarge) => {}
+                (_, other) => panic!("unexpected result for length {prefix}: {other:?}"),
+            }
+        }
+    }
+
+    for payload in [vec![], vec![9, 8, 7]] {
+        let frame = Frame { lane: 3, kind: 1, payload };
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &frame, 5).unwrap();
+        assert_eq!(read_frame(&mut bytes.as_slice(), 5).unwrap(), frame);
+        assert_eq!(idle(&bytes).unwrap(), Some(frame));
+    }
+    assert_eq!(idle(&[]).unwrap(), None);
+}
+
+#[test]
 fn idle_is_unbounded_and_progress_is_bounded() {
     let (reader, mut writer) = std::os::unix::net::UnixStream::pair().unwrap();
     let peer = std::thread::spawn(move || {
@@ -49,6 +82,26 @@ fn incomplete_submission_reports_written_bytes() {
     let mut output = Stops { limit: 5, bytes: Vec::new() };
     let error = write_frame_witness(&mut output, &Frame { lane: 3, kind: 0, payload: vec![1] }, 64).unwrap_err();
     assert_eq!(error.written, 5);
+}
+
+#[test]
+fn a_failed_buffer_flush_reports_bytes_accepted_by_the_writer_not_delivery() {
+    struct RefusesWrites;
+    impl Write for RefusesWrites {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::from_raw_os_error(libc::EPIPE))
+        }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+
+    let frame = Frame { lane: 3, kind: 0, payload: vec![1] };
+    let mut encoded = Vec::new();
+    write_frame(&mut encoded, &frame, 64).unwrap();
+    let mut buffered = std::io::BufWriter::with_capacity(encoded.len() + 1, RefusesWrites);
+    let failure = write_frame_witness(&mut buffered, &frame, 64).unwrap_err();
+    assert_eq!(buffered.buffer(), encoded.as_slice());
+    assert_eq!(failure.written, encoded.len());
+    assert!(matches!(failure.error, Error::Io(ref e) if e.raw_os_error() == Some(libc::EPIPE)));
 }
 
 #[test]

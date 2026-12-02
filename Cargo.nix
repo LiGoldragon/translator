@@ -44,9 +44,9 @@ rec {
   # workspaceMembers."${crateName}".build.override { features = [ "default" "feature1" ... ]; }.
   workspaceMembers = {
     "translator" = rec {
-      packageId = "translator 0.5.3";
+      packageId = "translator 0.5.4";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "translator 0.5.3";
+        packageId = "translator 0.5.4";
       };
 
       # Debug support which might change between releases.
@@ -2072,9 +2072,9 @@ rec {
         };
         resolvedDefaultFeatures = [ "datom" "text" "unix" ];
       };
-      "translator 0.5.3" = rec {
+      "translator 0.5.4" = rec {
         crateName = "translator";
-        version = "0.5.3";
+        version = "0.5.4";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         dependencies = [

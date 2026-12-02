@@ -1,5 +1,13 @@
 # Upgrades
 
+## Translator 0.5.4 — one frame body reader
+
+Ordinary and idle-first Unix readers use the same frame bounds and body
+decoder. The idle wait, progress deadline, wire bytes and public types
+are unchanged. A regression test distinguishes a full buffered write from
+delivery: a failed flush retains the accepted byte count and the I/O error.
+
+
 ## translator-client 0.3.0 and translator-serving 0.3.0 — a meta subscription stays open, the launcher ends its pair when told to
 
 Both take the nexus crates at 0.3.0 (`a4bc0113c10c34ec9d92cde2d650eca9324144db`),
