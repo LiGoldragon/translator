@@ -128,7 +128,7 @@ where
         let mut budget = ready.text_budget().budget();
         let text = request.text().map_err(TranslatorError::Transport)?;
         let query = shared_translator::decode::<T::PublicInput>(text, &mut budget)
-            .map_err(|error| TranslatorError::Signal(format!("{error:?}")))?;
+            .map_err(TranslatorError::Unreadable)?;
         T::public_call(caller, query).call(
             &SocketPaths::<T::Component>::from(self.place).public,
             Patience::Progress(self.admission.deadline),
@@ -154,7 +154,7 @@ where
         let text = request.text().map_err(TranslatorError::Transport)?;
         let mut budget = self.bootstrap_budget.budget();
         let query = shared_translator::decode::<T::MetaInput>(text, &mut budget)
-            .map_err(|error| TranslatorError::Signal(format!("{error:?}")))?;
+            .map_err(TranslatorError::Unreadable)?;
         let socket = SocketPaths::<T::Component>::from(self.place).meta;
         let capacity = FrameCapacity::from(self.admission.frame_capacity);
         match self.translator.settle(query) {
@@ -212,7 +212,7 @@ where
             .translator
             .emitted(&ready, emission)
             .signalize()
-            .map_err(|error| TranslatorError::Signal(format!("{error:?}")))?;
+            .map_err(TranslatorError::Unarchivable)?;
         Ok(Frame {
             lane: Lane::EmissionSignal,
             kind: Kind::Answered,

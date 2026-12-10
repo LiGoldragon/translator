@@ -593,6 +593,21 @@ fn the_nexuss_failure_is_answered_as_a_failure() {
 }
 
 #[test]
+fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
+    let directory = fixture("unreadable");
+    let answer = only(served(
+        translator(true),
+        &directory,
+        Endpoint::Public,
+        None,
+        Lane::PublicText,
+        b"Count.{",
+    ));
+    assert!(refusal(&answer).starts_with("Unreadable("), "{answer:?}");
+    std::fs::remove_dir_all(directory).expect("fixture cleanup");
+}
+
+#[test]
 fn an_emission_from_the_paired_nexus_is_answered() {
     let nexus = PairedPeer::capture(PeerIdentity {
         user_id: UserId(i64::from(nix::unistd::getuid().as_raw())),

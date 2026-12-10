@@ -13,6 +13,14 @@ pub enum TranslatorError {
     Io(std::io::Error),
     Frame(FrameError),
     Transport(TransportError),
+    /// The request's text did not decode: the codec's own error, kept whole.
+    #[cfg(feature = "datom")]
+    Unreadable(datom_codec::Error),
+    /// A Signal value did not archive or restore: the archive's own error,
+    /// kept whole.
+    Unarchivable(rkyv::rancor::Error),
+    /// The exchange with the Nexus failed: its own error, kept whole.
+    Exchange(ExchangeError),
     Signal(String),
     /// Refused before the request was carried: its text is the refusal's.
     Refused(Refusal),
@@ -34,7 +42,7 @@ impl From<ExchangeError> for TranslatorError {
         match error {
             ExchangeError::Frame(FrameError::Io(error)) => Self::Io(error),
             ExchangeError::Frame(error) => Self::Frame(error),
-            other => Self::Signal(other.to_string()),
+            other => Self::Exchange(other),
         }
     }
 }

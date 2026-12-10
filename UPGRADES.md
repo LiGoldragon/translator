@@ -1,5 +1,22 @@
 # Upgrades
 
+## translator-serving 0.4.0 — a codec error is kept whole
+
+`TranslatorError` gains three variants, each carrying the error it names
+instead of a string made from it. `Unreadable(datom_codec::Error)` is the
+request text that did not decode, on the public and the meta lane alike,
+under the `datom` feature. `Unarchivable(rkyv::rancor::Error)` is a Signal
+value that did not archive or restore: the emission the Nexus sent and the
+outcome the translator answers it with. `Exchange(ExchangeError)` is an
+exchange with the Nexus that failed other than in its framing. A client
+still reads the failure as text, the variant's debug form:
+`Unreadable(…)` where it read `Signal("…")` before. `Signal(String)`
+remains for a translator's own words.
+
+To adopt: repin `translator-serving` to this revision. A translator that
+matches `TranslatorError` exhaustively adds the three arms; one that only
+builds `TranslatorError::Signal` changes nothing.
+
 ## translator-client 0.3.0 and translator-serving 0.3.0 — a meta subscription stays open, the launcher ends its pair when told to
 
 Both take the nexus crates at 0.3.0 (`a4bc0113c10c34ec9d92cde2d650eca9324144db`),

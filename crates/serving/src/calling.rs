@@ -61,6 +61,6 @@ where
     fn restored(payload: Vec<u8>) -> Result<Self, TranslatorError> {
         Signal::<Emission>::from(payload)
             .restore()
-            .map_err(|error| TranslatorError::Signal(format!("{error:?}")))
+            .map_err(TranslatorError::Unarchivable)
     }
 }
