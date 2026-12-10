@@ -1,6 +1,6 @@
 [package]
 name = "translator-serving"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -18,9 +18,9 @@ text = ["datom", "shared-translator/text"]
 
 [dependencies]
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "09a0526", optional = true }
-nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "a4bc0113c10c34ec9d92cde2d650eca9324144db", default-features = false }
-nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "a4bc0113c10c34ec9d92cde2d650eca9324144db", default-features = false }
-nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "a4bc0113c10c34ec9d92cde2d650eca9324144db", default-features = false }
+nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "4a7eb8de534880629dc165a1a467f271009c79aa", default-features = false }
+nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "4a7eb8de534880629dc165a1a467f271009c79aa", default-features = false }
+nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "4a7eb8de534880629dc165a1a467f271009c79aa", default-features = false }
 nix = { version = "0.30", features = ["fs", "poll", "process", "signal", "socket", "user"] }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "c93b598", optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
@@ -33,7 +33,7 @@ tokio = { version = "1.53.1", default-features = false, features = ["macros", "n
 futures-channel = { version = "0.3.34", default-features = false, features = ["std"] }
 futures-util = { version = "0.3.34", default-features = false }
 tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "rt", "rt-multi-thread", "signal"] }
-translator-client = { path = "../client", version = "0.3.0" }
+translator-client = { path = "../client", version = "0.4.0" }
 
 # The pair launcher's test is its own launcher: its main launches a pair when
 # asked to, and otherwise runs each case against a launcher of itself.

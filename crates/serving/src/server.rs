@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use nexus_exchange::{Named, RetryingAccept, ValidAdmission};
-use nexus_serving::{OwnedListener, PairedPeer, PeerMatching, SocketBinding, SocketPaths};
+use nexus_serving::{OwnedListener, SocketBinding, SocketPaths};
 use shared_translator::placement::Place;
 
 use crate::budget::ValidTextBudget;
@@ -15,8 +15,8 @@ use crate::subscriptions::MetaSubscriptions;
 use crate::translating::{EmissionAnswering, MetaTranslating, PublicTranslating, Translator};
 
 pub trait TranslatorServing {
-    /// Binds both translator sockets of the place the bootstrap names, pins
-    /// the Nexus it names, and serves the meta socket on a thread of its own
+    /// Binds both translator sockets of the place the bootstrap names and
+    /// serves the meta socket on a thread of its own
     /// and the ordinary socket on this one. It returns only when the ordinary
     /// listener fails; the meta listener failing ends the process.
     fn serve(self, bootstrap: &TranslatorBootstrap) -> Result<(), TranslatorError>;
@@ -34,14 +34,11 @@ where
         let paths = SocketPaths::<T::Component>::from(&bootstrap.place);
         let public = OwnedListener::bind(paths.translator).map_err(TranslatorError::Io)?;
         let meta = OwnedListener::bind(paths.meta_translator).map_err(TranslatorError::Io)?;
-        let nexus =
-            PairedPeer::capture(bootstrap.peer_identity.clone()).map_err(TranslatorError::Io)?;
         let listening = Listening {
             translator: Arc::new(self),
             place: Arc::new(bootstrap.place.clone()),
             admission,
             bootstrap_budget,
-            nexus: Arc::new(nexus),
             subscriptions: Arc::new(MetaSubscriptions::default()),
         };
         let meta_listening = listening.clone();
@@ -62,7 +59,6 @@ struct Listening<T> {
     place: Arc<Place>,
     admission: ValidAdmission,
     bootstrap_budget: ValidTextBudget,
-    nexus: Arc<PairedPeer>,
     subscriptions: Arc<MetaSubscriptions>,
 }
 
@@ -73,7 +69,6 @@ impl<T> Clone for Listening<T> {
             place: Arc::clone(&self.place),
             admission: self.admission,
             bootstrap_budget: self.bootstrap_budget,
-            nexus: Arc::clone(&self.nexus),
             subscriptions: Arc::clone(&self.subscriptions),
         }
     }
@@ -100,7 +95,6 @@ where
                     endpoint,
                     admission: listening.admission,
                     bootstrap_budget: listening.bootstrap_budget,
-                    nexus: Some(listening.nexus.as_ref()),
                     subscriptions: listening.subscriptions.as_ref(),
                 };
                 if let Err(error) = connection.serve(&mut stream) {

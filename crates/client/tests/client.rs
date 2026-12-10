@@ -53,7 +53,9 @@ fn answer(lane: Lane, kind: Kind, text: &str) -> Frame {
     }
 }
 
-/// A translator that reads one request on `lane` and writes `answers`.
+/// A translator that reads one request on `lane` and writes `answers`, as
+/// many as the client still reads: a client that has its answer may close
+/// before the rest are written.
 fn translator(
     client: &TextClient,
     lane: Lane,
@@ -66,9 +68,9 @@ fn translator(
         assert_eq!(request.lane, lane);
         assert_eq!(request.kind, Kind::Request);
         for frame in answers {
-            stream
-                .write_lane_frame(&frame, LIMIT)
-                .expect("answer frame");
+            if stream.write_lane_frame(&frame, LIMIT).is_err() {
+                break;
+            }
         }
         String::from_utf8(request.payload).expect("request text")
     })

@@ -57,8 +57,6 @@ impl std::fmt::Display for Refusal {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(match self {
             Self::LaneUnavailable => "lane is unavailable on this endpoint",
-            Self::ForeignLogin => "caller is outside the bound login",
-            Self::UnpairedEmitter => "caller is not the paired Nexus",
             Self::AwaitingSettings => "translator is awaiting settings",
         })
     }

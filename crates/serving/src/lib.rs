@@ -4,7 +4,8 @@
 //! It serves two sockets in its place's runtime directory, named after the
 //! Nexus: on the ordinary one a CLI's text and the Nexus's emissions, on the
 //! meta one the meta CLI's text. Each connection's caller is the kernel's
-//! account of its peer, and a caller of another login is refused. Ordinary
+//! account of its peer; the translator keeps nobody out, and who may reach
+//! its sockets is the host's. Ordinary
 //! text is read, within the translator's own text budget, into the Nexus's
 //! public query, carried to the Nexus with its Caller, and every answer of
 //! its exchange written back as text, until the Nexus ends the exchange; the
@@ -15,11 +16,12 @@
 //! settled: the translator answers its own settings, announcing each change
 //! to every open subscription, and carries the rest to the Nexus's meta
 //! socket, merging its own settings into each answer the Nexus reads out. An
-//! emission, accepted only from the paired Nexus, is answered by the
-//! translator in the world. The pair launcher prepares the place, starts the
-//! Nexus and its translator and hands each a bootstrap frame naming the
-//! other: the Nexus its [`NexusBootstrap`], with a fresh [`InstanceId`], and
-//! the translator its [`TranslatorBootstrap`], with the text limits its
+//! emission is answered by the translator in the world, or, refused before
+//! the call, with the Signal of its `Rejection`. The pair launcher prepares
+//! the place, starts the Nexus and its translator and hands each a bootstrap
+//! frame: the Nexus its [`NexusBootstrap`], naming the translator, with a
+//! fresh [`InstanceId`], and the translator its [`TranslatorBootstrap`],
+//! with the text limits its
 //! budget starts at, which the launcher takes from its configuration. It
 //! then waits on events, tokio's signal streams for SIGTERM and SIGINT and a
 //! pidfd for each child, and ends both children when it is told to end or
@@ -63,7 +65,7 @@ pub use generated::{
     TranslatorBootstrap, TranslatorExecutable,
 };
 pub use instance::FreshInstance;
-pub use nexus_serving::{InstanceId, NexusBootstrap, PairedPeer, PeerMatching};
+pub use nexus_serving::{InstanceId, NexusBootstrap, Rejection};
 pub use pair::{PairReading, PairRunning};
 pub use server::TranslatorServing;
 pub use subscriptions::MetaSubscriptions;

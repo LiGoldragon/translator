@@ -55,9 +55,9 @@ which the translator turns on, compiles in the lanes, the traits and the pair
 launcher. `TranslatorBootstrap` is the frame the pair launcher writes on its
 standard input (`BootstrapReading`), its text limits the budget the
 translator starts with, which the launcher takes from its configuration;
-`TranslatorServing::serve` binds both translator sockets, pins the paired
-Nexus, and serves each connection on a thread: the caller from SO_PEERCRED,
-a foreign login refused, ordinary text read within the translator's own
+`TranslatorServing::serve` binds both translator sockets and serves each
+connection on a thread, keeping nobody out: the caller from SO_PEERCRED,
+ordinary text read within the translator's own
 budget once it is ready and carried to the Nexus as its call with the
 Caller, every answer of its exchange written back as text until the Nexus
 ends it, then `Ended`, or `Failed` with what ended it. Every exchange ends,
@@ -68,11 +68,12 @@ change announced to every open subscription (`MetaTranslating::announced`);
 forwarded to the Nexus, the translator's own settings merged into its
 answer (`MetaTranslating::meta_answered`, which takes the translator); or
 forwarded as a subscription, which the translator's own changes are carried
-into while the Nexus keeps it open (`MetaSubscriptions`). An emission from
-the paired Nexus is answered. `Pairing` is the pair launcher's argument
+into while the Nexus keeps it open (`MetaSubscriptions`). An emission is
+answered with its outcome, or, refused before the call, `Failed` with the
+Signal of its `Rejection`, `Undecodable` or `Unadmitted`. `Pairing` is the pair launcher's argument
 list (`PairReading`), and `PairRunning::launch` prepares the place, starts
 both processes, hands the Nexus its `nexus_serving::NexusBootstrap` with a
-fresh `InstanceId` (`FreshInstance`) and the translator its own, each
-naming the other, and stops the survivor. A translator implements
+fresh `InstanceId` (`FreshInstance`), naming the translator, and the
+translator its own, and stops the survivor. A translator implements
 `Translator`, `PublicTranslating`, `MetaTranslating` and
 `EmissionAnswering` for its own type.

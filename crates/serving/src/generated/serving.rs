@@ -19,8 +19,6 @@ pub enum Endpoint {
 #[cfg_attr(feature = "datom", derive(datom_codec::Datomizable, datom_codec::Composing))]
 pub enum Refusal {
     LaneUnavailable,
-    ForeignLogin,
-    UnpairedEmitter,
     AwaitingSettings,
 }
 #[rustfmt::skip]
@@ -49,7 +47,6 @@ pub struct TranslatorBootstrap {
     pub place: shared_translator::Place,
     pub admission: nexus_exchange::Admission,
     pub text_limits: TextLimits,
-    pub peer_identity: shared_translator::PeerIdentity,
 }
 #[rustfmt::skip]
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

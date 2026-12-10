@@ -1,13 +1,13 @@
 Library
-[ shared_translator:[ Place PeerIdentity ]             ; imports
+[ shared_translator:[ Place ]             ; imports
   nexus_exchange:[ Admission ] ]
 [ Endpoint.[ Public Meta ]                             ; types
-  Refusal.[ LaneUnavailable ForeignLogin UnpairedEmitter AwaitingSettings ]
+  Refusal.[ LaneUnavailable AwaitingSettings ]
   NexusFailure.String
   NodeLimit.Integer
   DepthLimit.Integer
   TextLimits.{ NodeLimit DepthLimit }
-  TranslatorBootstrap.{ Place Admission TextLimits PeerIdentity } ; TextLimits: the text budget it starts with
+  TranslatorBootstrap.{ Place Admission TextLimits }   ; TextLimits: the text budget it starts with
   NexusExecutable.String
   TranslatorExecutable.String
   Pairing.{ Place NexusExecutable TranslatorExecutable Admission TextLimits } ]

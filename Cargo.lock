@@ -112,6 +112,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ethos-zero"
+version = "30.0.0"
+source = "git+https://github.com/LiGoldragon/ethos-zero?rev=b97d952#b97d9526909a1ecebf61339f5723eaca53de5dca"
+dependencies = [
+ "datom-codec",
+ "prettyplease",
+ "proc-macro2",
+ "protos",
+ "quote",
+ "rkyv",
+ "syn 3.0.5",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -266,9 +280,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nexus"
+version = "0.12.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=4a7eb8de534880629dc165a1a467f271009c79aa#4a7eb8de534880629dc165a1a467f271009c79aa"
+dependencies = [
+ "ethos-zero 30.0.0",
+ "futures-util",
+ "rkyv",
+ "signal",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "nexus-exchange"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=a4bc0113c10c34ec9d92cde2d650eca9324144db#a4bc0113c10c34ec9d92cde2d650eca9324144db"
+version = "0.6.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=4a7eb8de534880629dc165a1a467f271009c79aa#4a7eb8de534880629dc165a1a467f271009c79aa"
 dependencies = [
  "datom-codec",
  "protos",
@@ -279,8 +306,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-querying"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=a4bc0113c10c34ec9d92cde2d650eca9324144db#a4bc0113c10c34ec9d92cde2d650eca9324144db"
+version = "0.6.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=4a7eb8de534880629dc165a1a467f271009c79aa#4a7eb8de534880629dc165a1a467f271009c79aa"
 dependencies = [
  "nexus-exchange",
  "rkyv",
@@ -289,12 +316,13 @@ dependencies = [
 
 [[package]]
 name = "nexus-serving"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=a4bc0113c10c34ec9d92cde2d650eca9324144db#a4bc0113c10c34ec9d92cde2d650eca9324144db"
+version = "0.7.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=4a7eb8de534880629dc165a1a467f271009c79aa#4a7eb8de534880629dc165a1a467f271009c79aa"
 dependencies = [
  "futures-channel",
  "futures-util",
  "mio",
+ "nexus",
  "nexus-exchange",
  "rkyv",
  "signal",
@@ -456,7 +484,7 @@ version = "11.2.0"
 source = "git+https://github.com/LiGoldragon/signal?rev=4f5cbb9#4f5cbb9322ecae7a8821439179e778d495d7804a"
 dependencies = [
  "datom-codec",
- "ethos-zero",
+ "ethos-zero 22.0.0",
  "futures-core",
  "protos",
  "rkyv",
@@ -628,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "translator-client"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -640,7 +668,7 @@ dependencies = [
 
 [[package]]
 name = "translator-serving"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "datom-codec",
  "futures-channel",

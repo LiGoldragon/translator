@@ -15,16 +15,15 @@ use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
 use nexus_serving::{OwnedListener, SocketBinding};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
-use shared_translator::{Caller, PeerIdentity, ProcessId, UserId};
+use shared_translator::{Caller, ProcessId};
 use signal::{
     Answer as Answered, ByteViewable, Contracted, Delivery, Dispatch, Ending, FrameCapacity,
     FrameReading, FrameWriting, Restorable, Signal, Signalizable,
 };
 use translator_serving::{
     Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, FreshInstance,
-    InstanceId, MetaSubscriptions, MetaTranslating, NexusFailure, NodeLimit, PairReading,
-    PairedPeer, Pairing, PeerMatching, PublicTranslating, Settling, TextBudgeting, TextLimits,
-    Translator, ValidTextBudget,
+    InstanceId, MetaSubscriptions, MetaTranslating, NexusFailure, NodeLimit, PairReading, Pairing,
+    PublicTranslating, Rejection, Settling, TextBudgeting, TextLimits, Translator, ValidTextBudget,
 };
 
 const LIMIT: usize = 4096;
@@ -268,7 +267,6 @@ fn serving<'scope>(
     scope: &'scope std::thread::Scope<'scope, '_>,
     fixture: &'scope Fixture,
     endpoint: Endpoint,
-    nexus: Option<&'scope PairedPeer>,
     lane: Lane,
     payload: &[u8],
 ) -> UnixStream {
@@ -284,7 +282,7 @@ fn serving<'scope>(
         )
         .expect("request frame");
     scope.spawn(move || {
-        connection(fixture, endpoint, nexus)
+        connection(fixture, endpoint)
             .serve(&mut server)
             .expect("request served");
     });
@@ -292,11 +290,7 @@ fn serving<'scope>(
 }
 
 /// One connection of the fixture's translator, on `endpoint`.
-fn connection<'a>(
-    fixture: &'a Fixture,
-    endpoint: Endpoint,
-    nexus: Option<&'a PairedPeer>,
-) -> Connection<'a, CounterTranslator> {
+fn connection<'a>(fixture: &'a Fixture, endpoint: Endpoint) -> Connection<'a, CounterTranslator> {
     Connection {
         translator: &fixture.translator,
         place: &fixture.place,
@@ -306,7 +300,6 @@ fn connection<'a>(
             nodes: 64,
             depth: 8,
         },
-        nexus,
         subscriptions: &fixture.subscriptions,
     }
 }
@@ -317,13 +310,12 @@ fn served(
     translator: CounterTranslator,
     runtime: &Path,
     endpoint: Endpoint,
-    nexus: Option<&PairedPeer>,
     lane: Lane,
     payload: &[u8],
 ) -> Vec<Frame> {
     let fixture = fixture_at(translator, runtime);
     std::thread::scope(|scope| {
-        let mut client = serving(scope, &fixture, endpoint, nexus, lane, payload);
+        let mut client = serving(scope, &fixture, endpoint, lane, payload);
         let mut frames = Vec::new();
         while let Ok(frame) = client.read_lane_frame(LIMIT) {
             frames.push(frame);
@@ -446,21 +438,6 @@ fn refusal(frame: &Frame) -> &str {
     std::str::from_utf8(&frame.payload).expect("refusal text")
 }
 
-/// A process of this login that is not this one, alive until it is killed.
-fn other_process() -> std::process::Child {
-    std::process::Command::new("sleep")
-        .arg("30")
-        .spawn()
-        .expect("fixture process")
-}
-
-fn identity(process: &std::process::Child) -> PeerIdentity {
-    PeerIdentity {
-        user_id: UserId(i64::from(nix::unistd::getuid().as_raw())),
-        process_id: ProcessId(i64::from(process.id())),
-    }
-}
-
 #[test]
 fn a_query_is_carried_with_its_caller_and_answered_as_text_then_ended() {
     let directory = fixture("once");
@@ -473,7 +450,6 @@ fn a_query_is_carried_with_its_caller_and_answered_as_text_then_ended() {
         translator(true),
         &directory,
         Endpoint::Public,
-        None,
         Lane::PublicText,
         b"Count.3",
     );
@@ -497,7 +473,6 @@ fn every_answer_is_written_back_until_the_nexus_ends_the_exchange() {
         translator(true),
         &directory,
         Endpoint::Public,
-        None,
         Lane::PublicText,
         b"Follow",
     );
@@ -528,7 +503,7 @@ fn a_refused_subscription_ends_and_the_client_returns_after_its_refusal() {
     std::thread::scope(|scope| {
         scope.spawn(|| {
             let (mut stream, _) = listener.accept().expect("client connection");
-            connection(&fixture, Endpoint::Public, None)
+            connection(&fixture, Endpoint::Public)
                 .serve(&mut stream)
                 .expect("served");
         });
@@ -557,7 +532,6 @@ fn a_nexus_that_closes_before_the_end_is_answered_as_a_failure() {
         translator(true),
         &directory,
         Endpoint::Public,
-        None,
         Lane::PublicText,
         b"Count.3",
     );
@@ -583,7 +557,6 @@ fn the_nexuss_failure_is_answered_as_a_failure() {
         translator(true),
         &directory,
         Endpoint::Public,
-        None,
         Lane::PublicText,
         b"Count.3",
     ));
@@ -599,7 +572,6 @@ fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
         translator(true),
         &directory,
         Endpoint::Public,
-        None,
         Lane::PublicText,
         b"Count.{",
     ));
@@ -608,18 +580,12 @@ fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
 }
 
 #[test]
-fn an_emission_from_the_paired_nexus_is_answered() {
-    let nexus = PairedPeer::capture(PeerIdentity {
-        user_id: UserId(i64::from(nix::unistd::getuid().as_raw())),
-        process_id: ProcessId(i64::from(std::process::id())),
-    })
-    .expect("paired Nexus");
+fn an_emission_from_any_process_is_answered() {
     let emission = Ping::Ping.signalize().expect("emission");
     let answer = only(served(
         translator(true),
         Path::new("/nonexistent"),
         Endpoint::Public,
-        Some(&nexus),
         Lane::EmissionSignal,
         emission.bytes(),
     ));
@@ -633,12 +599,46 @@ fn an_emission_from_the_paired_nexus_is_answered() {
 }
 
 #[test]
+fn an_emission_refused_before_the_call_is_answered_with_its_rejection() {
+    let emission = Ping::Ping.signalize().expect("emission");
+    for (name, translator, payload, rejection) in [
+        (
+            "undecodable",
+            translator(true),
+            b"not decoded".to_vec(),
+            Rejection::Undecodable,
+        ),
+        (
+            "unadmitted",
+            translator(false),
+            emission.bytes().to_vec(),
+            Rejection::Unadmitted,
+        ),
+    ] {
+        let answer = only(served(
+            translator,
+            Path::new("/nonexistent"),
+            Endpoint::Public,
+            Lane::EmissionSignal,
+            &payload,
+        ));
+        assert_eq!(answer.kind, Kind::Failed, "{name}");
+        assert_eq!(
+            Signal::<Rejection>::from(answer.payload)
+                .restore()
+                .expect("rejection"),
+            rejection,
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn ordinary_text_waits_for_the_translators_own_settings() {
     let answer = only(served(
         translator(false),
         Path::new("/nonexistent"),
         Endpoint::Public,
-        None,
         Lane::PublicText,
         b"Count.3",
     ));
@@ -651,7 +651,6 @@ fn meta_text_is_settled_by_the_translator_before_its_settings_are() {
         translator(false),
         Path::new("/nonexistent"),
         Endpoint::Meta,
-        None,
         Lane::MetaText,
         b"Count.4",
     );
@@ -674,7 +673,6 @@ fn a_forwarded_readout_carries_the_translators_own_setting() {
         translator(true),
         &directory,
         Endpoint::Meta,
-        None,
         Lane::MetaText,
         b"Read",
     );
@@ -704,24 +702,10 @@ fn the_translators_own_change_is_carried_into_an_open_subscription() {
     );
     let fixture = fixture_at(translator(true), &directory);
     std::thread::scope(|scope| {
-        let mut subscriber = serving(
-            scope,
-            &fixture,
-            Endpoint::Meta,
-            None,
-            Lane::MetaText,
-            b"Follow",
-        );
+        let mut subscriber = serving(scope, &fixture, Endpoint::Meta, Lane::MetaText, b"Follow");
         let opened = subscriber.read_lane_frame(LIMIT).expect("opened");
         assert_eq!(opened.payload, b"Read.{ 1 5 }");
-        let mut setter = serving(
-            scope,
-            &fixture,
-            Endpoint::Meta,
-            None,
-            Lane::MetaText,
-            b"Count.7",
-        );
+        let mut setter = serving(scope, &fixture, Endpoint::Meta, Lane::MetaText, b"Count.7");
         let mut set = Vec::new();
         while let Ok(frame) = setter.read_lane_frame(LIMIT) {
             set.push(frame);
@@ -755,7 +739,6 @@ fn each_socket_carries_only_its_own_lanes() {
         translator(true),
         Path::new("/nonexistent"),
         Endpoint::Public,
-        None,
         Lane::MetaText,
         b"Count.4",
     ));
@@ -767,7 +750,6 @@ fn each_socket_carries_only_its_own_lanes() {
         translator(true),
         Path::new("/nonexistent"),
         Endpoint::Meta,
-        None,
         Lane::PublicText,
         b"Count.4",
     ));
@@ -775,38 +757,6 @@ fn each_socket_carries_only_its_own_lanes() {
         refusal(&public_on_meta),
         "lane is unavailable on this endpoint"
     );
-}
-
-#[test]
-fn an_emission_from_any_process_but_the_paired_nexus_is_refused() {
-    let mut other = other_process();
-    let nexus = PairedPeer::capture(identity(&other)).expect("paired Nexus");
-    let answer = only(served(
-        translator(true),
-        Path::new("/nonexistent"),
-        Endpoint::Public,
-        Some(&nexus),
-        Lane::EmissionSignal,
-        b"not decoded",
-    ));
-    assert_eq!(refusal(&answer), "caller is not the paired Nexus");
-    other.kill().expect("end fixture process");
-    other.wait().expect("reap fixture process");
-}
-
-#[test]
-fn an_exited_paired_nexus_is_no_longer_matched() {
-    let mut other = other_process();
-    let identity = identity(&other);
-    let nexus = PairedPeer::capture(identity.clone()).expect("paired Nexus");
-    let caller = Caller {
-        user_id: identity.user_id,
-        process_id: identity.process_id,
-    };
-    assert!(nexus.matches(&caller));
-    other.kill().expect("end fixture process");
-    other.wait().expect("reap fixture process");
-    assert!(!nexus.matches(&caller));
 }
 
 #[test]

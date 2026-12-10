@@ -9,7 +9,7 @@ use nexus_exchange::lane::{
 };
 use nexus_exchange::{DeadlineStream, ValidAdmission};
 use nexus_querying::Patience;
-use nexus_serving::{PairedPeer, PeerMatching, SocketPaths};
+use nexus_serving::{Rejection, SocketPaths};
 use shared_translator::Caller;
 use shared_translator::placement::Place;
 use signal::{ByteViewable, FrameCapacity, Signalizable};
@@ -32,8 +32,6 @@ pub struct Connection<'a, T> {
     /// The budget meta text is read within: the bootstrap's, so the meta lane
     /// reads before the translator's own settings are set.
     pub bootstrap_budget: ValidTextBudget,
-    /// The Nexus the translator is paired with; `None` admits no emission.
-    pub nexus: Option<&'a PairedPeer>,
     /// The meta connections following a subscription of the Nexus's, which
     /// the translator's own changes are carried into.
     pub subscriptions: &'a MetaSubscriptions,
@@ -61,21 +59,15 @@ where
         if request.kind != Kind::Request {
             return Err(TranslatorError::Transport(TransportError::InvalidLength));
         }
-        if let Some(refusal) = self.refusal(&request.lane, &caller) {
-            return self.fail(&mut io, request.lane, &refusal.to_string());
+        if let Some(refusal) = self.refusal(&request.lane) {
+            return match request.lane {
+                Lane::EmissionSignal => self.reject(stream, Rejection::Unadmitted),
+                lane => self.fail(&mut io, lane, &refusal.to_string()),
+            };
         }
         drop(io);
         match request.lane {
-            Lane::EmissionSignal => {
-                let response = self
-                    .emission(request.payload)
-                    .unwrap_or_else(|error| Frame {
-                        lane: Lane::EmissionSignal,
-                        kind: Kind::Failed,
-                        payload: error.to_string().into_bytes(),
-                    });
-                self.write(stream, &response)
-            }
+            Lane::EmissionSignal => self.emission(stream, request.payload),
             Lane::PublicText => {
                 let answered = self.public(stream, &request, caller);
                 self.end(stream, Lane::PublicText, answered)
@@ -92,24 +84,15 @@ impl<T> Connection<'_, T>
 where
     T: PublicTranslating + MetaTranslating + EmissionAnswering,
 {
-    /// Why a request on `lane` from `caller` is refused before it is read: a
-    /// lane the socket does not carry, a caller of another login, or an
-    /// emission from any process but the paired Nexus.
-    fn refusal(&self, lane: &Lane, caller: &Caller) -> Option<Refusal> {
+    /// Why a request on `lane` is refused before it is read: a lane the
+    /// socket does not carry. The translator keeps nobody out; who may reach
+    /// its sockets is the host's.
+    fn refusal(&self, lane: &Lane) -> Option<Refusal> {
         let carried = match self.endpoint {
             Endpoint::Public => matches!(lane, Lane::PublicText | Lane::EmissionSignal),
             Endpoint::Meta => *lane == Lane::MetaText,
         };
-        if !carried {
-            return Some(Refusal::LaneUnavailable);
-        }
-        if caller.user_id.0 != i64::from(nix::unistd::getuid().as_raw()) {
-            return Some(Refusal::ForeignLogin);
-        }
-        if *lane == Lane::EmissionSignal && !self.nexus.is_some_and(|nexus| nexus.matches(caller)) {
-            return Some(Refusal::UnpairedEmitter);
-        }
-        None
+        (!carried).then_some(Refusal::LaneUnavailable)
     }
 
     /// Reads the ordinary text into the public query within the translator's
@@ -200,24 +183,48 @@ where
         }
     }
 
-    /// Restores the paired Nexus's emission and answers it with what the
-    /// translator observed doing it.
-    fn emission(&self, payload: Vec<u8>) -> Result<Frame, TranslatorError> {
-        let emission = T::Emission::restored(payload)?;
-        let ready = self
-            .translator
-            .ready()
-            .ok_or(TranslatorError::Refused(Refusal::AwaitingSettings))?;
+    /// Restores the Nexus's emission and answers it with the outcome the
+    /// translator observed doing it. An emission refused before the call is
+    /// answered `Failed` with the Signal of its [`Rejection`]: `Undecodable`
+    /// when it does not restore, `Unadmitted` while the translator awaits its
+    /// settings. An outcome that does not archive is not answered: the call
+    /// was made, and the Nexus reads it unanswered.
+    fn emission(&self, stream: &UnixStream, payload: Vec<u8>) -> Result<(), TranslatorError> {
+        let Ok(emission) = T::Emission::restored(payload) else {
+            return self.reject(stream, Rejection::Undecodable);
+        };
+        let Some(ready) = self.translator.ready() else {
+            return self.reject(stream, Rejection::Unadmitted);
+        };
         let outcome = self
             .translator
             .emitted(&ready, emission)
             .signalize()
             .map_err(TranslatorError::Unarchivable)?;
-        Ok(Frame {
-            lane: Lane::EmissionSignal,
-            kind: Kind::Answered,
-            payload: outcome.bytes().to_vec(),
-        })
+        self.write(
+            stream,
+            &Frame {
+                lane: Lane::EmissionSignal,
+                kind: Kind::Answered,
+                payload: outcome.bytes().to_vec(),
+            },
+        )
+    }
+
+    /// Answers an emission refused before the call with the Signal of its
+    /// rejection.
+    fn reject(&self, stream: &UnixStream, rejection: Rejection) -> Result<(), TranslatorError> {
+        let rejection = rejection
+            .signalize()
+            .map_err(TranslatorError::Unarchivable)?;
+        self.write(
+            stream,
+            &Frame {
+                lane: Lane::EmissionSignal,
+                kind: Kind::Failed,
+                payload: rejection.bytes().to_vec(),
+            },
+        )
     }
 
     /// Ends a text answer: `Ended` after its last answer, or `Failed`

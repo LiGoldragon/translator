@@ -372,7 +372,6 @@ impl TranslatorSide {
                     nodes: 64,
                     depth: 8,
                 },
-                nexus: None,
                 subscriptions: &self.subscriptions,
             }
             .serve(&mut server)

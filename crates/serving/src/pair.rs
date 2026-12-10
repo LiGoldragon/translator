@@ -144,7 +144,6 @@ impl PairRunning for Pairing {
             }
         };
         let user_id = UserId(i64::from(Uid::current().as_raw()));
-        let nexus_process = ProcessId(i64::from(nexus.id()));
         let translator_process = ProcessId(i64::from(translator.id()));
         let bootstrapped = (|| -> Result<(), Failure> {
             nexus.bootstrap(&NexusBootstrap {
@@ -160,10 +159,6 @@ impl PairRunning for Pairing {
                 place: self.place.clone(),
                 admission: self.admission.clone(),
                 text_limits: self.text_limits.clone(),
-                peer_identity: PeerIdentity {
-                    user_id,
-                    process_id: nexus_process,
-                },
             })
         })();
         if let Err(error) = bootstrapped {

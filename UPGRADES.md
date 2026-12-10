@@ -1,5 +1,39 @@
 # Upgrades
 
+## translator-client 0.4.0 and translator-serving 0.5.0 — an emission is rejected in Signal, and the translator keeps nobody out
+
+Both take the nexus crates at `4a7eb8de534880629dc165a1a467f271009c79aa`:
+nexus-exchange and nexus-querying 0.6.0, nexus-serving 0.7.0 (nexus 0.12.0).
+The flake moves onto build-base `4c0fca6`, its main, which builds every crate
+as its `Cargo.nix` resolves it and keeps no list of revisions to match.
+
+**An emission ends in its outcome or a rejection.** An emission refused
+before the call is answered `Failed` with the Signal of its
+`nexus_serving::Rejection`, which this crate re-exports: `Undecodable` when
+it does not restore, `Unadmitted` while the translator awaits its settings
+or on a socket that does not carry the emission lane. An outcome that does
+not archive is not answered, since the call was made; the Nexus reads it
+`Unanswered`. A Nexus on nexus-serving 0.6.0 or later reads these as
+`Unobserved::Rejected` and `Unobserved::Unanswered`.
+
+**The translator keeps nobody out.** `Refusal` loses `ForeignLogin` and
+`UnpairedEmitter`: a caller of another login is not refused, and an emission
+is taken from any process. `TranslatorBootstrap` no longer names the Nexus
+(`PeerIdentity` is gone from it), `Connection` has no `nexus` field, and the
+crate no longer re-exports `PairedPeer` and `PeerMatching`. The launcher
+still hands the Nexus the translator's identity, by which the Nexus tells
+its translator's connections from others'.
+
+**A test no longer races.** translator-client's fixture translator stops
+writing once the client has closed, so `a_meta_request_returns_its_first_answer`
+no longer fails on a broken pipe; it failed the gate of
+`cc0cfd44eaeb933d98b56f25322b900eb6b496ae`.
+
+To adopt: repin `translator-client` and `translator-serving` from this
+revision with the nexus crates above, build a `TranslatorBootstrap` without
+`peer_identity` where one is built by hand, and drop any match on the two
+removed refusals.
+
 ## translator-serving 0.4.0 — a codec error is kept whole
 
 `TranslatorError` gains three variants, each carrying the error it names
