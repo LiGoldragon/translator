@@ -1,14 +1,13 @@
-//! A translator that writes only its bodies is served whole: ordinary text is
-//! carried to its Nexus with the Caller and answered as text until the Nexus
-//! ends the exchange, each refusal is answered before anything is read, and
-//! the translator's own settings are merged into the Nexus's meta readouts
-//! and carried into its open subscriptions.
+//! A translator that writes only its bodies is served whole: ordinary and
+//! meta text alike is carried to its Nexus whole, with the Caller, and
+//! answered as text until the Nexus ends the exchange, and each refusal is
+//! answered before anything is read. The translator keeps no settings of its
+//! own.
 
 #![cfg(feature = "text")]
 
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
 use std::time::Duration;
 
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
@@ -22,8 +21,8 @@ use signal::{
 };
 use translator_serving::{
     Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, FreshInstance,
-    InstanceId, MetaSubscriptions, MetaTranslating, NexusFailure, NodeLimit, PairReading, Pairing,
-    PublicTranslating, Rejection, Settling, TextBudgeting, TextLimits, Translator, ValidTextBudget,
+    InstanceId, MetaTranslating, NexusFailure, NodeLimit, PairReading, Pairing, PublicTranslating,
+    Rejection, TextLimits, Translator, ValidTextBudget,
 };
 
 const LIMIT: usize = 4096;
@@ -41,7 +40,6 @@ const LIMIT: usize = 4096;
 enum Query {
     Count(i64),
     Follow,
-    Read,
 }
 
 #[derive(
@@ -57,25 +55,6 @@ enum Query {
 enum Reply {
     Counted(i64),
     Refused(i64),
-    Read(Settings),
-    Changed(i64),
-}
-
-/// A readout of the settings: the Nexus's, and the translator's own, which
-/// the Nexus reads out unset as zero.
-#[derive(
-    rkyv::Archive,
-    rkyv::Serialize,
-    rkyv::Deserialize,
-    datom_codec::Datomizable,
-    datom_codec::Composing,
-    Clone,
-    Debug,
-    PartialEq,
-)]
-struct Settings {
-    nexus: i64,
-    translator: i64,
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
@@ -116,39 +95,11 @@ impl Named for Counter {
     }
 }
 
-/// The settings of a counter's translator, every one set.
-struct Ready;
-
-impl TextBudgeting for Ready {
-    fn text_budget(&self) -> ValidTextBudget {
-        ValidTextBudget {
-            nodes: 64,
-            depth: 8,
-        }
-    }
-}
-
-/// A counter's translator; `settled` is whether its own settings are set,
-/// and `count` is its own setting, which the meta lane sets.
-struct CounterTranslator {
-    settled: bool,
-    count: RwLock<i64>,
-}
-
-fn translator(settled: bool) -> CounterTranslator {
-    CounterTranslator {
-        settled,
-        count: RwLock::new(5),
-    }
-}
+/// A counter's translator: it keeps nothing.
+struct CounterTranslator;
 
 impl Translator for CounterTranslator {
     type Component = Counter;
-    type Ready = Ready;
-
-    fn ready(&self) -> Option<Ready> {
-        self.settled.then_some(Ready)
-    }
 }
 
 impl PublicTranslating for CounterTranslator {
@@ -172,43 +123,15 @@ impl PublicTranslating for CounterTranslator {
 impl MetaTranslating for CounterTranslator {
     type MetaInput = Query;
     type MetaOutput = Reply;
-    type NexusMetaInput = Query;
     type MetaCall = Call;
     type MetaResponse = Response;
-
-    /// A count is the translator's own setting; a read and a follow are the
-    /// Nexus's, the follow its subscription.
-    fn settle(&self, input: Query) -> Settling<Reply, Query> {
-        match input {
-            Query::Count(count) => {
-                *self.count.write().expect("count") = count;
-                Settling::Answered(Reply::Counted(count))
-            }
-            Query::Read => Settling::Forwarded(Query::Read),
-            Query::Follow => Settling::Subscribed(Query::Follow),
-        }
-    }
 
     fn meta_call(caller: Caller, query: Query) -> Call {
         Call { caller, query }
     }
 
-    /// A readout of the settings carries the translator's own count.
-    fn meta_answered(&self, response: Response) -> Result<Reply, NexusFailure> {
-        Ok(match Self::public_answered(response)? {
-            Reply::Read(settings) => Reply::Read(Settings {
-                translator: *self.count.read().expect("count"),
-                ..settings
-            }),
-            other => other,
-        })
-    }
-
-    fn announced(&self, answered: &Reply) -> Option<Reply> {
-        match answered {
-            Reply::Counted(count) => Some(Reply::Changed(*count)),
-            _ => None,
-        }
+    fn meta_answered(response: Response) -> Result<Reply, NexusFailure> {
+        Self::public_answered(response)
     }
 }
 
@@ -216,7 +139,7 @@ impl EmissionAnswering for CounterTranslator {
     type Emission = Ping;
     type Outcome = Pong;
 
-    fn emitted(&self, _ready: &Ready, _emission: Ping) -> Pong {
+    fn emitted(&self, _emission: Ping) -> Pong {
         Pong::Pong
     }
 }
@@ -249,14 +172,12 @@ fn admission() -> ValidAdmission {
 struct Fixture {
     translator: CounterTranslator,
     place: Place,
-    subscriptions: MetaSubscriptions,
 }
 
-fn fixture_at(translator: CounterTranslator, runtime: &Path) -> Fixture {
+fn fixture_at(runtime: &Path) -> Fixture {
     Fixture {
-        translator,
+        translator: CounterTranslator,
         place: place(runtime),
-        subscriptions: MetaSubscriptions::default(),
     }
 }
 
@@ -296,24 +217,17 @@ fn connection<'a>(fixture: &'a Fixture, endpoint: Endpoint) -> Connection<'a, Co
         place: &fixture.place,
         endpoint,
         admission: admission(),
-        bootstrap_budget: ValidTextBudget {
+        budget: ValidTextBudget {
             nodes: 64,
             depth: 8,
         },
-        subscriptions: &fixture.subscriptions,
     }
 }
 
 /// Serves one request on `lane` to `endpoint` and returns every frame it is
 /// answered with.
-fn served(
-    translator: CounterTranslator,
-    runtime: &Path,
-    endpoint: Endpoint,
-    lane: Lane,
-    payload: &[u8],
-) -> Vec<Frame> {
-    let fixture = fixture_at(translator, runtime);
+fn served(runtime: &Path, endpoint: Endpoint, lane: Lane, payload: &[u8]) -> Vec<Frame> {
+    let fixture = fixture_at(runtime);
     std::thread::scope(|scope| {
         let mut client = serving(scope, &fixture, endpoint, lane, payload);
         let mut frames = Vec::new();
@@ -446,13 +360,7 @@ fn a_query_is_carried_with_its_caller_and_answered_as_text_then_ended() {
         Query::Count(3),
         vec![Response::Answered(Reply::Counted(6))],
     );
-    let frames = served(
-        translator(true),
-        &directory,
-        Endpoint::Public,
-        Lane::PublicText,
-        b"Count.3",
-    );
+    let frames = served(&directory, Endpoint::Public, Lane::PublicText, b"Count.3");
     answering.join().expect("Nexus");
     assert_eq!(answered(&frames), ["Counted.6"]);
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
@@ -469,13 +377,7 @@ fn every_answer_is_written_back_until_the_nexus_ends_the_exchange() {
             Response::Answered(Reply::Counted(2)),
         ],
     );
-    let frames = served(
-        translator(true),
-        &directory,
-        Endpoint::Public,
-        Lane::PublicText,
-        b"Follow",
-    );
+    let frames = served(&directory, Endpoint::Public, Lane::PublicText, b"Follow");
     answering.join().expect("Nexus");
     assert_eq!(answered(&frames), ["Counted.1", "Counted.2"]);
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
@@ -492,7 +394,7 @@ fn a_refused_subscription_ends_and_the_client_returns_after_its_refusal() {
         Query::Follow,
         vec![Response::Answered(Reply::Refused(9))],
     );
-    let fixture = fixture_at(translator(true), &directory);
+    let fixture = fixture_at(&directory);
     let listener =
         UnixListener::bind(directory.join("counter-translator.sock")).expect("translator socket");
     let client = translator_client::TextClient {
@@ -528,13 +430,7 @@ fn a_nexus_that_closes_before_the_end_is_answered_as_a_failure() {
         Query::Count(3),
         Answering::Closed(vec![Response::Answered(Reply::Counted(6))]),
     );
-    let frames = served(
-        translator(true),
-        &directory,
-        Endpoint::Public,
-        Lane::PublicText,
-        b"Count.3",
-    );
+    let frames = served(&directory, Endpoint::Public, Lane::PublicText, b"Count.3");
     answering.join().expect("Nexus");
     assert_eq!(frames.len(), 2, "{frames:?}");
     assert_eq!(frames[0].payload, b"Counted.6");
@@ -554,7 +450,6 @@ fn the_nexuss_failure_is_answered_as_a_failure() {
         vec![Response::Failed("no such count".into())],
     );
     let answer = only(served(
-        translator(true),
         &directory,
         Endpoint::Public,
         Lane::PublicText,
@@ -569,7 +464,6 @@ fn the_nexuss_failure_is_answered_as_a_failure() {
 fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
     let directory = fixture("unreadable");
     let answer = only(served(
-        translator(true),
         &directory,
         Endpoint::Public,
         Lane::PublicText,
@@ -583,7 +477,6 @@ fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
 fn an_emission_from_any_process_is_answered() {
     let emission = Ping::Ping.signalize().expect("emission");
     let answer = only(served(
-        translator(true),
         Path::new("/nonexistent"),
         Endpoint::Public,
         Lane::EmissionSignal,
@@ -601,24 +494,23 @@ fn an_emission_from_any_process_is_answered() {
 #[test]
 fn an_emission_refused_before_the_call_is_answered_with_its_rejection() {
     let emission = Ping::Ping.signalize().expect("emission");
-    for (name, translator, payload, rejection) in [
+    for (name, endpoint, payload, rejection) in [
         (
             "undecodable",
-            translator(true),
+            Endpoint::Public,
             b"not decoded".to_vec(),
             Rejection::Undecodable,
         ),
         (
             "unadmitted",
-            translator(false),
+            Endpoint::Meta,
             emission.bytes().to_vec(),
             Rejection::Unadmitted,
         ),
     ] {
         let answer = only(served(
-            translator,
             Path::new("/nonexistent"),
-            Endpoint::Public,
+            endpoint,
             Lane::EmissionSignal,
             &payload,
         ));
@@ -633,89 +525,45 @@ fn an_emission_refused_before_the_call_is_answered_with_its_rejection() {
     }
 }
 
+/// A meta query the translator reads is the Nexus's, carried to its meta
+/// socket whole: the translator answers none of it itself.
 #[test]
-fn ordinary_text_waits_for_the_translators_own_settings() {
-    let answer = only(served(
-        translator(false),
-        Path::new("/nonexistent"),
-        Endpoint::Public,
-        Lane::PublicText,
-        b"Count.3",
-    ));
-    assert_eq!(refusal(&answer), "translator is awaiting settings");
-}
-
-#[test]
-fn meta_text_is_settled_by_the_translator_before_its_settings_are() {
-    let frames = served(
-        translator(false),
-        Path::new("/nonexistent"),
-        Endpoint::Meta,
-        Lane::MetaText,
-        b"Count.4",
-    );
-    assert_eq!(answered(&frames), ["Counted.4"]);
-}
-
-#[test]
-fn a_forwarded_readout_carries_the_translators_own_setting() {
-    let directory = fixture("readout");
+fn meta_text_is_carried_to_the_nexuss_meta_socket_whole() {
+    let directory = fixture("meta");
     let answering = nexus_at(
         &directory,
         "counter-meta.sock",
-        Query::Read,
-        Answering::Ended(vec![Response::Answered(Reply::Read(Settings {
-            nexus: 1,
-            translator: 0,
-        }))]),
+        Query::Count(4),
+        Answering::Ended(vec![Response::Answered(Reply::Counted(4))]),
     );
-    let frames = served(
-        translator(true),
-        &directory,
-        Endpoint::Meta,
-        Lane::MetaText,
-        b"Read",
-    );
+    let frames = served(&directory, Endpoint::Meta, Lane::MetaText, b"Count.4");
     answering.join().expect("Nexus");
-    assert_eq!(answered(&frames), ["Read.{ 1 5 }"]);
+    assert_eq!(answered(&frames), ["Counted.4"]);
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }
 
-/// A subscription of the Nexus's carries the translator's own setting in
-/// its first readout and each change of it after, between the Nexus's
-/// answers, until the Nexus ends it.
+/// A meta subscription of the Nexus's stays open between its answers, longer
+/// than the admission deadline, each answer written back as it comes, until
+/// the Nexus ends it.
 #[test]
-fn the_translators_own_change_is_carried_into_an_open_subscription() {
+fn a_meta_subscription_is_followed_until_the_nexus_ends_it() {
     let directory = fixture("subscription");
     let (release, released) = std::sync::mpsc::channel();
     let answering = nexus_at(
         &directory,
         "counter-meta.sock",
         Query::Follow,
-        Answering::Held(
-            vec![Response::Answered(Reply::Read(Settings {
-                nexus: 1,
-                translator: 0,
-            }))],
-            released,
-        ),
+        Answering::Held(vec![Response::Answered(Reply::Counted(1))], released),
     );
-    let fixture = fixture_at(translator(true), &directory);
+    let fixture = fixture_at(&directory);
     std::thread::scope(|scope| {
         let mut subscriber = serving(scope, &fixture, Endpoint::Meta, Lane::MetaText, b"Follow");
         let opened = subscriber.read_lane_frame(LIMIT).expect("opened");
-        assert_eq!(opened.payload, b"Read.{ 1 5 }");
-        let mut setter = serving(scope, &fixture, Endpoint::Meta, Lane::MetaText, b"Count.7");
-        let mut set = Vec::new();
-        while let Ok(frame) = setter.read_lane_frame(LIMIT) {
-            set.push(frame);
-        }
-        assert_eq!(answered(&set), ["Counted.7"]);
-        let changed = subscriber.read_lane_frame(LIMIT).expect("changed");
         assert_eq!(
-            (changed.kind, changed.payload),
-            (Kind::Answered, b"Changed.7".to_vec())
+            (opened.kind, opened.payload),
+            (Kind::Answered, b"Counted.1".to_vec())
         );
+        std::thread::sleep(admission().deadline + Duration::from_millis(250));
         release.send(()).expect("release the end");
         let ended = subscriber.read_lane_frame(LIMIT).expect("ended");
         assert_eq!(ended.kind, Kind::Ended);
@@ -736,7 +584,6 @@ fn a_fresh_instance_is_thirty_two_hexadecimal_digits_and_new_each_time() {
 #[test]
 fn each_socket_carries_only_its_own_lanes() {
     let meta_on_public = only(served(
-        translator(true),
         Path::new("/nonexistent"),
         Endpoint::Public,
         Lane::MetaText,
@@ -747,7 +594,6 @@ fn each_socket_carries_only_its_own_lanes() {
         "lane is unavailable on this endpoint"
     );
     let public_on_meta = only(served(
-        translator(true),
         Path::new("/nonexistent"),
         Endpoint::Meta,
         Lane::PublicText,

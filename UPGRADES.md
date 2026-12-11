@@ -1,5 +1,37 @@
 # Upgrades
 
+## translator-serving 0.6.0 — the translator keeps no settings of its own
+
+A value a person sets is the Nexus's: it is kept in the Nexus's Matrix and
+reaches the translator inside the emission that needs it. The translator
+keeps nothing.
+
+**The translator's settings are gone.** `Translator` loses `Ready` and
+`ready()`; it names its Nexus alone. `TextBudgeting` is gone: all text,
+ordinary and meta, is read within the bootstrap's budget, and
+`Connection`'s `bootstrap_budget` is now `budget`. Ordinary text is never
+refused for want of settings, and `Refusal`, left with one variant, is gone:
+a text request on a socket that does not carry its lane ends `Failed` with
+`TranslatorError::LaneUnavailable`, whose text is as before.
+
+**Meta text is carried whole.** `MetaTranslating` loses `settle`,
+`announced` and `NexusMetaInput`, and `Settling` and `MetaSubscriptions` are
+gone, with `Connection`'s `subscriptions` field. `meta_call` takes the
+`MetaInput` itself, and `meta_answered` takes no translator, as
+`public_answered`. Every meta query is carried to the Nexus's meta socket and
+followed as an ordinary query is, each answer written back as it comes,
+until the Nexus ends the exchange.
+
+**An emission carries its values.** `EmissionAnswering::emitted` takes the
+emission alone. An emission is rejected `Unadmitted` only on the meta socket,
+which does not carry it.
+
+To upgrade a translator: move every setting it kept into the Nexus's Matrix,
+set over the Nexus's meta contract, and put each value a call needs into the
+emission that makes it; drop the meta contract's owner split (an `Owner` or
+`Keeper` of `Translator`); write `meta_call` and `meta_answered` as their
+public pair; drop `Ready` and its `TextBudgeting`.
+
 ## translator-client 0.4.0 and translator-serving 0.5.0 — an emission is rejected in Signal, and the translator keeps nobody out
 
 Both take the nexus crates at `4a7eb8de534880629dc165a1a467f271009c79aa`:

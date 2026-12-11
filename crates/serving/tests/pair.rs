@@ -1,15 +1,15 @@
 //! A Nexus served by `nexus-serving` and a translator served by this crate,
-//! paired in one process: a meta Subscribe of the configuration stays open,
-//! and a configuration change reaches it whether the Nexus makes it or the
-//! translator's own setting does. The readout's readiness is the pair's: the
-//! translator's settings still awaited first, then the Nexus's.
+//! paired in one process: the translator carries every meta query to the
+//! Nexus whole, a meta Subscribe of the configuration stays open, and a
+//! configuration change made through the meta lane reaches it. The
+//! configuration is the Nexus's alone; the translator keeps none.
 
 #![cfg(feature = "text")]
 
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_channel::mpsc::{UnboundedSender, unbounded};
@@ -20,9 +20,8 @@ use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, PeerIdentity, ProcessId, UserId};
 use signal::Contracted;
 use translator_serving::{
-    Budgeting, Connection, ConnectionServing, EmissionAnswering, Endpoint, MetaSubscriptions,
-    MetaTranslating, NexusFailure, PublicTranslating, Settling, TextBudgeting, Translator,
-    ValidTextBudget,
+    Budgeting, Connection, ConnectionServing, EmissionAnswering, Endpoint, MetaTranslating,
+    NexusFailure, PublicTranslating, Translator, ValidTextBudget,
 };
 
 const LIMIT: usize = 4096;
@@ -45,82 +44,53 @@ macro_rules! text_value {
 }
 
 text_value! {
-    /// A setting of the pair: the Nexus's own, or the translator's.
-    enum Setting {
-        Nexus(i64),
-        Translator(i64),
-    }
-}
-
-text_value! {
-    enum SettingName {
-        Nexus,
-        Translator,
-    }
-}
-
-text_value! {
     enum Readiness {
         Ready,
-        Awaiting(Vec<SettingName>),
+        Awaiting,
     }
 }
 
 text_value! {
-    /// The pair's configuration, as the meta CLI reads it out.
+    /// The Nexus's configuration: its one setting, and whether it is ready.
     struct Configuration {
-        nexus: Option<i64>,
-        translator: Option<i64>,
+        setting: Option<i64>,
         readiness: Readiness,
     }
 }
 
 text_value! {
-    /// The meta CLI's query.
+    /// The meta query, read from the meta CLI's text and carried to the
+    /// Nexus whole.
     enum MetaQuery {
-        Configure(Setting),
+        Configure(i64),
         Subscribe,
     }
 }
 
 text_value! {
-    /// The meta CLI's answer: a setting configured, or a frame of the
+    /// The meta CLI's answer: the setting configured, or a frame of the
     /// configuration stream.
     enum MetaAnswer {
-        Configured(Setting),
+        Configured(i64),
         Opened(Configuration),
-        Changed(Setting),
+        Changed(i64),
     }
-}
-
-/// The part of a meta query the Nexus answers.
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
-enum NexusQuery {
-    Configure(i64),
-    Subscribe,
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 struct NexusCall {
     caller: Caller,
-    query: NexusQuery,
+    query: MetaQuery,
 }
 
 impl Contracted for NexusCall {
-    const CONTRACT_SOURCE: &'static str = "Signal [] [ Call.{ Caller NexusQuery } ] [] []";
-}
-
-/// The Nexus's own configuration: its one setting and its readiness.
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
-struct NexusConfiguration {
-    nexus: Option<i64>,
-    readiness: Readiness,
+    const CONTRACT_SOURCE: &'static str = "Signal [] [ Call.{ Caller MetaQuery } ] [] []";
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 enum NexusResponse {
     Configured(i64),
-    Followed(signal::Frame<NexusConfiguration, i64>),
+    Followed(signal::Frame<Configuration, i64>),
 }
 
 struct Paired;
@@ -135,23 +105,22 @@ impl Named for Paired {
     }
 }
 
-type Frames =
-    Pin<Box<dyn futures_util::Stream<Item = signal::Frame<NexusConfiguration, i64>> + Send>>;
+type Frames = Pin<Box<dyn futures_util::Stream<Item = signal::Frame<Configuration, i64>> + Send>>;
 
 /// The Nexus's meta side: its setting, and every subscription following it.
 #[derive(Default)]
 struct PairedNexus {
     setting: Mutex<Option<i64>>,
-    following: Mutex<Vec<UnboundedSender<signal::Frame<NexusConfiguration, i64>>>>,
+    following: Mutex<Vec<UnboundedSender<signal::Frame<Configuration, i64>>>>,
 }
 
 impl PairedNexus {
-    fn configuration(setting: Option<i64>) -> NexusConfiguration {
-        NexusConfiguration {
-            nexus: setting,
+    fn configuration(setting: Option<i64>) -> Configuration {
+        Configuration {
+            setting,
             readiness: match setting {
                 Some(_) => Readiness::Ready,
-                None => Readiness::Awaiting(vec![SettingName::Nexus]),
+                None => Readiness::Awaiting,
             },
         }
     }
@@ -166,20 +135,20 @@ impl MetaAnswering for PairedNexus {
     type Component = Paired;
     type Query = NexusCall;
     type Response = NexusResponse;
-    type State = NexusConfiguration;
+    type State = Configuration;
     type Change = i64;
 
-    fn answer(&self, call: NexusCall) -> Reply<NexusResponse, NexusConfiguration, i64> {
+    fn answer(&self, call: NexusCall) -> Reply<NexusResponse, Configuration, i64> {
         let mut setting = self.setting.lock().expect("setting");
         let mut following = self.following.lock().expect("following");
         match call.query {
-            NexusQuery::Configure(value) => {
+            MetaQuery::Configure(value) => {
                 *setting = Some(value);
                 following
                     .retain(|sender| sender.unbounded_send(signal::Frame::Changed(value)).is_ok());
                 Reply::Once(NexusResponse::Configured(value))
             }
-            NexusQuery::Subscribe => {
+            MetaQuery::Subscribe => {
                 let (sender, frames) = unbounded();
                 sender
                     .unbounded_send(signal::Frame::Opened(Self::configuration(*setting)))
@@ -190,35 +159,16 @@ impl MetaAnswering for PairedNexus {
         }
     }
 
-    fn subscribed(frame: signal::Frame<NexusConfiguration, i64>) -> NexusResponse {
+    fn subscribed(frame: signal::Frame<Configuration, i64>) -> NexusResponse {
         NexusResponse::Followed(frame)
     }
 }
 
-struct Ready;
-
-impl TextBudgeting for Ready {
-    fn text_budget(&self) -> ValidTextBudget {
-        ValidTextBudget {
-            nodes: 64,
-            depth: 8,
-        }
-    }
-}
-
-/// The translator: its own setting, unset until the meta lane sets it.
-#[derive(Default)]
-struct PairedTranslator {
-    setting: RwLock<Option<i64>>,
-}
+/// The translator: it keeps nothing.
+struct PairedTranslator;
 
 impl Translator for PairedTranslator {
     type Component = Paired;
-    type Ready = Ready;
-
-    fn ready(&self) -> Option<Ready> {
-        Some(Ready)
-    }
 }
 
 impl PublicTranslating for PairedTranslator {
@@ -230,7 +180,7 @@ impl PublicTranslating for PairedTranslator {
     fn public_call(caller: Caller, _input: MetaQuery) -> NexusCall {
         NexusCall {
             caller,
-            query: NexusQuery::Subscribe,
+            query: MetaQuery::Subscribe,
         }
     }
 
@@ -242,66 +192,22 @@ impl PublicTranslating for PairedTranslator {
 impl MetaTranslating for PairedTranslator {
     type MetaInput = MetaQuery;
     type MetaOutput = MetaAnswer;
-    type NexusMetaInput = NexusQuery;
     type MetaCall = NexusCall;
     type MetaResponse = NexusResponse;
 
-    fn settle(&self, input: MetaQuery) -> Settling<MetaAnswer, NexusQuery> {
-        match input {
-            MetaQuery::Configure(Setting::Translator(value)) => {
-                *self.setting.write().expect("setting") = Some(value);
-                Settling::Answered(MetaAnswer::Configured(Setting::Translator(value)))
-            }
-            MetaQuery::Configure(Setting::Nexus(value)) => {
-                Settling::Forwarded(NexusQuery::Configure(value))
-            }
-            MetaQuery::Subscribe => Settling::Subscribed(NexusQuery::Subscribe),
-        }
-    }
-
-    fn meta_call(caller: Caller, query: NexusQuery) -> NexusCall {
+    fn meta_call(caller: Caller, query: MetaQuery) -> NexusCall {
         NexusCall { caller, query }
     }
 
-    /// The Nexus's readout with the translator's own setting merged in, its
-    /// readiness the pair's: the translator's setting first among the
-    /// awaited, then the Nexus's.
-    fn meta_answered(&self, response: NexusResponse) -> Result<MetaAnswer, NexusFailure> {
-        let translator = *self.setting.read().expect("setting");
+    fn meta_answered(response: NexusResponse) -> Result<MetaAnswer, NexusFailure> {
         Ok(match response {
-            NexusResponse::Configured(value) => MetaAnswer::Configured(Setting::Nexus(value)),
-            NexusResponse::Followed(signal::Frame::Opened(nexus))
-            | NexusResponse::Followed(signal::Frame::Lagged(nexus)) => {
-                let mut awaiting = Vec::new();
-                if translator.is_none() {
-                    awaiting.push(SettingName::Translator);
-                }
-                if let Readiness::Awaiting(names) = nexus.readiness {
-                    awaiting.extend(names);
-                }
-                MetaAnswer::Opened(Configuration {
-                    nexus: nexus.nexus,
-                    translator,
-                    readiness: if awaiting.is_empty() {
-                        Readiness::Ready
-                    } else {
-                        Readiness::Awaiting(awaiting)
-                    },
-                })
+            NexusResponse::Configured(value) => MetaAnswer::Configured(value),
+            NexusResponse::Followed(signal::Frame::Opened(configuration))
+            | NexusResponse::Followed(signal::Frame::Lagged(configuration)) => {
+                MetaAnswer::Opened(configuration)
             }
-            NexusResponse::Followed(signal::Frame::Changed(value)) => {
-                MetaAnswer::Changed(Setting::Nexus(value))
-            }
+            NexusResponse::Followed(signal::Frame::Changed(value)) => MetaAnswer::Changed(value),
         })
-    }
-
-    fn announced(&self, answered: &MetaAnswer) -> Option<MetaAnswer> {
-        match answered {
-            MetaAnswer::Configured(Setting::Translator(value)) => {
-                Some(MetaAnswer::Changed(Setting::Translator(*value)))
-            }
-            _ => None,
-        }
     }
 }
 
@@ -314,7 +220,7 @@ impl EmissionAnswering for PairedTranslator {
     type Emission = Ping;
     type Outcome = Ping;
 
-    fn emitted(&self, _ready: &Ready, emission: Ping) -> Ping {
+    fn emitted(&self, emission: Ping) -> Ping {
         emission
     }
 }
@@ -340,7 +246,6 @@ fn fixture(name: &str) -> PathBuf {
 struct TranslatorSide {
     translator: PairedTranslator,
     place: Place,
-    subscriptions: MetaSubscriptions,
 }
 
 impl TranslatorSide {
@@ -368,11 +273,7 @@ impl TranslatorSide {
                 place: &self.place,
                 endpoint: Endpoint::Meta,
                 admission: admission(),
-                bootstrap_budget: ValidTextBudget {
-                    nodes: 64,
-                    depth: 8,
-                },
-                subscriptions: &self.subscriptions,
+                budget: budget(),
             }
             .serve(&mut server)
             .expect("request served");
@@ -381,13 +282,19 @@ impl TranslatorSide {
     }
 }
 
+fn budget() -> ValidTextBudget {
+    ValidTextBudget {
+        nodes: 64,
+        depth: 8,
+    }
+}
+
 /// The next frame the meta CLI reads: one answer, as text.
 fn answer(client: &mut UnixStream) -> MetaAnswer {
     let frame = client.read_lane_frame(LIMIT).expect("an answer");
     assert_eq!(frame.kind, Kind::Answered, "{frame:?}");
     let text = std::str::from_utf8(&frame.payload).expect("answer text");
-    shared_translator::decode::<MetaAnswer>(text, &mut Ready.text_budget().budget())
-        .expect("a meta answer")
+    shared_translator::decode::<MetaAnswer>(text, &mut budget().budget()).expect("a meta answer")
 }
 
 fn ended(client: &mut UnixStream) {
@@ -396,7 +303,7 @@ fn ended(client: &mut UnixStream) {
 }
 
 #[test]
-fn a_configuration_change_by_the_nexus_or_the_translator_reaches_an_open_meta_subscription() {
+fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscription() {
     let directory = fixture("subscription");
     let place = Place {
         place_name: PlaceName("paired".into()),
@@ -430,56 +337,37 @@ fn a_configuration_change_by_the_nexus_or_the_translator_reaches_an_open_meta_su
         });
     }
     let side = TranslatorSide {
-        translator: PairedTranslator::default(),
+        translator: PairedTranslator,
         place,
-        subscriptions: MetaSubscriptions::default(),
     };
     std::thread::scope(|scope| {
         let mut subscriber = side.requested(scope, &MetaQuery::Subscribe);
         assert_eq!(
             answer(&mut subscriber),
             MetaAnswer::Opened(Configuration {
-                nexus: None,
-                translator: None,
-                readiness: Readiness::Awaiting(vec![SettingName::Translator, SettingName::Nexus]),
+                setting: None,
+                readiness: Readiness::Awaiting,
             }),
-            "the readiness is the pair's, the translator's setting awaited first"
+            "the readout is the Nexus's, carried whole"
         );
 
-        let mut translator_set =
-            side.requested(scope, &MetaQuery::Configure(Setting::Translator(3)));
-        assert_eq!(
-            answer(&mut translator_set),
-            MetaAnswer::Configured(Setting::Translator(3))
-        );
-        ended(&mut translator_set);
+        let mut setter = side.requested(scope, &MetaQuery::Configure(7));
+        assert_eq!(answer(&mut setter), MetaAnswer::Configured(7));
+        ended(&mut setter);
         assert_eq!(
             answer(&mut subscriber),
-            MetaAnswer::Changed(Setting::Translator(3)),
-            "the translator's own change reaches the open subscription"
-        );
-
-        let mut nexus_set = side.requested(scope, &MetaQuery::Configure(Setting::Nexus(7)));
-        assert_eq!(
-            answer(&mut nexus_set),
-            MetaAnswer::Configured(Setting::Nexus(7))
-        );
-        ended(&mut nexus_set);
-        assert_eq!(
-            answer(&mut subscriber),
-            MetaAnswer::Changed(Setting::Nexus(7)),
-            "the Nexus's change reaches the open subscription"
+            MetaAnswer::Changed(7),
+            "the change reaches the open subscription"
         );
 
         let mut reader = side.requested(scope, &MetaQuery::Subscribe);
         assert_eq!(
             answer(&mut reader),
             MetaAnswer::Opened(Configuration {
-                nexus: Some(7),
-                translator: Some(3),
+                setting: Some(7),
                 readiness: Readiness::Ready,
             }),
-            "the pair is ready once both settings are set"
+            "the Nexus is ready once its setting is set"
         );
 
         nexus.finish();

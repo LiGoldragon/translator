@@ -54,8 +54,3 @@ impl Budgeting for ValidTextBudget {
         }
     }
 }
-
-/// A translator's settings, ready, bound how much ordinary text it reads.
-pub trait TextBudgeting {
-    fn text_budget(&self) -> ValidTextBudget;
-}

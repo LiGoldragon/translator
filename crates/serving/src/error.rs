@@ -4,7 +4,7 @@ use nexus_exchange::ExchangeError;
 use nexus_exchange::lane::TransportError;
 use shared_translator::FrameError;
 
-use crate::generated::{NexusFailure, Refusal};
+use crate::generated::NexusFailure;
 
 /// What goes wrong serving one connection. A failure answered to a client is
 /// this error's text.
@@ -22,14 +22,15 @@ pub enum TranslatorError {
     /// The exchange with the Nexus failed: its own error, kept whole.
     Exchange(ExchangeError),
     Signal(String),
-    /// Refused before the request was carried: its text is the refusal's.
-    Refused(Refusal),
+    /// The request came on a socket that does not carry its lane, and was
+    /// refused before it was read.
+    LaneUnavailable,
 }
 
 impl std::fmt::Display for TranslatorError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Refused(refusal) => write!(formatter, "{refusal}"),
+            Self::LaneUnavailable => formatter.write_str("lane is unavailable on this endpoint"),
             other => write!(formatter, "{other:?}"),
         }
     }
@@ -50,14 +51,5 @@ impl From<ExchangeError> for TranslatorError {
 impl From<NexusFailure> for TranslatorError {
     fn from(failure: NexusFailure) -> Self {
         Self::Signal(failure.0)
-    }
-}
-
-impl std::fmt::Display for Refusal {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(match self {
-            Self::LaneUnavailable => "lane is unavailable on this endpoint",
-            Self::AwaitingSettings => "translator is awaiting settings",
-        })
     }
 }

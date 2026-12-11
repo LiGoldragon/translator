@@ -2,12 +2,11 @@ Library
 [ shared_translator:[ Place ]             ; imports
   nexus_exchange:[ Admission ] ]
 [ Endpoint.[ Public Meta ]                             ; types
-  Refusal.[ LaneUnavailable AwaitingSettings ]
   NexusFailure.String
   NodeLimit.Integer
   DepthLimit.Integer
   TextLimits.{ NodeLimit DepthLimit }
-  TranslatorBootstrap.{ Place Admission TextLimits }   ; TextLimits: the text budget it starts with
+  TranslatorBootstrap.{ Place Admission TextLimits }   ; TextLimits: the budget all text is read within
   NexusExecutable.String
   TranslatorExecutable.String
   Pairing.{ Place NexusExecutable TranslatorExecutable Admission TextLimits } ]
