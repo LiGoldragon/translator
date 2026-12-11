@@ -1,5 +1,39 @@
 # Upgrades
 
+## translator 0.12.0 and translator-contract 0.3.0 — each namespace exports its DIGEST
+
+Both crates take signal 15.0.0 (8f608d2) and datom-codec 0.41.0 (f95ddde),
+the codec ethos-zero 41 depends on, and their generated files are
+regenerated with ethos-zero 41.0.0 (16ccc2c). Every generated
+namespace exports `pub const DIGEST: signal::ContractDigest`, so a
+contract that imports from it composes its digest:
+
+- `translator::DIGEST`, the crate root, which a contract imports as
+  `:shared_translator:`. The root re-exports the types of placement,
+  identity and Signal, so its digest composes `placement::DIGEST`, then
+  `identity::DIGEST`, then `signal::DIGEST`.
+- `translator::identity::DIGEST`, `translator::placement::DIGEST` and,
+  under `unix`, `translator::unix::DIGEST`.
+- `translator_contract::DIGEST`, which translator-contract now takes signal
+  for.
+
+These namespaces are Libraries, so no `Contracted` impl is generated and
+no greeting changes until a contract regenerates against them.
+
+`PlaceResolutionError` and `PlacePreparationError` moved into a module of
+their own. They keep their paths, `translator::placement::*` and the crate
+root, and `placement.ethos` imports `PlacePreparationError` from
+`:crate:place_error:`. That import is hand-written Rust and has no Ethos
+digest, so ethos-zero reports it as an omission and composes no edge
+for it.
+
+Breaking, in Rust: Signal's major moves, and under `datom` the codec
+traits are 0.41.0's, where the generated kinds now implement
+`datom_codec::Keying`. To upgrade, repin signal 15.0.0, datom-codec
+f95ddde and protos e1d7e966 together with this revision. A Nexus moves
+this pin with nexus and translator-serving and translator-client, which
+follow.
+
 ## translator-serving 0.10.0 — a pair told to end stops cleanly, and exits 0
 
 `PairRunning::launch` now returns `Result<PairStopped, LaunchFailure>`.

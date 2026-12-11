@@ -29,63 +29,14 @@ mod text {
 #[path = "../generated/placement.rs"]
 mod generated_placement;
 
+mod place_error;
+
 pub mod placement {
     pub use crate::generated_placement::*;
     use std::io;
     use std::path::{Component, Path, PathBuf};
 
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub enum PlaceResolutionError {
-        EmptyName,
-        UnsafeName(String),
-        MissingEnvironment(&'static str),
-        EmptyEnvironment(&'static str),
-        NonUnicodeEnvironment(&'static str),
-        RelativeEnvironment(&'static str),
-    }
-
-    impl std::fmt::Display for PlaceResolutionError {
-        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            write!(formatter, "place resolution failed: {self:?}")
-        }
-    }
-
-    impl std::error::Error for PlaceResolutionError {}
-
-    #[derive(Debug)]
-    pub enum PlacePreparationError {
-        StateConflict { legacy: PathBuf, current: PathBuf },
-        Io { path: PathBuf, source: io::Error },
-    }
-
-    impl std::fmt::Display for PlacePreparationError {
-        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            match self {
-                Self::StateConflict { legacy, current } => write!(
-                    formatter,
-                    "legacy state {} and current state {} both exist",
-                    legacy.display(),
-                    current.display()
-                ),
-                Self::Io { path, source } => {
-                    write!(
-                        formatter,
-                        "place preparation at {} failed: {source}",
-                        path.display()
-                    )
-                }
-            }
-        }
-    }
-
-    impl std::error::Error for PlacePreparationError {
-        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-            match self {
-                Self::StateConflict { .. } => None,
-                Self::Io { source, .. } => Some(source),
-            }
-        }
-    }
+    pub use crate::place_error::{PlacePreparationError, PlaceResolutionError};
 
     pub fn validate_place_name(name: &str) -> Result<(), PlaceResolutionError> {
         if name.is_empty() {
@@ -442,6 +393,13 @@ pub use identity::{
 pub use placement::{
     Place, PlaceName, PlacePreparationError, Preparable, Prepared, Runtime, State,
 };
+
+/// The digest of this crate's root, the path a contract imports as
+/// `:shared_translator:`. The root re-exports the types of three namespaces,
+/// so its digest composes the three: placement's, then identity's, then
+/// Signal's.
+pub const DIGEST: signal::ContractDigest =
+    signal::Handshake::composed(placement::DIGEST, &[identity::DIGEST, signal::DIGEST]);
 
 #[cfg(feature = "unix")]
 pub mod unix;

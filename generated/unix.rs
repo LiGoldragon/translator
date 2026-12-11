@@ -13,3 +13,8 @@ pub trait AdmissionAccess {
     fn frame_capacity(&self) -> core::primitive::usize;
     fn retry_delay(&self) -> std::time::Duration;
 }
+#[rustfmt::skip]
+pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+    ::signal::ContractDigest(4643245159662185689i64),
+    &[],
+);

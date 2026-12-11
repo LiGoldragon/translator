@@ -4,9 +4,9 @@
   inputs = {
     base.url = "github:LiGoldragon/build-base";
     # The generator that regenerates each committed Ethos generation for its
-    # check: 36.0.0, the one the nexus crates are generated with.
+    # check: 41.0.0, the one the nexus crates are generated with.
     ethos-zero = {
-      url = "github:LiGoldragon/ethos-zero/e6081fccf52a60b8facd8f66b79f733f5e093689";
+      url = "github:LiGoldragon/ethos-zero/16ccc2cdff0f4aae040e0adeffcd89f9c3a0cc39";
       inputs.base.follows = "base";
     };
   };

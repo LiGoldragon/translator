@@ -1,5 +1,5 @@
 Library
-[ :crate:placement:[ PlacePreparationError ] ]   ; imports
+[ :crate:place_error:[ PlacePreparationError ] ] ; imports
 [ PlaceName.String                       ; main, next
   Runtime.String                         ; the directory of the sockets
   State.String                           ; the directory of the memory

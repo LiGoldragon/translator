@@ -5,7 +5,7 @@ use crate::{Caller, GroupId, PeerIdentity, ProcessId, UserId};
 #[rustfmt::skip]
 #[path = "../generated/unix.rs"]
 mod generated;
-pub use generated::AdmissionAccess;
+pub use generated::{AdmissionAccess, DIGEST};
 use std::io::{Read, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::time::{Duration, Instant};
