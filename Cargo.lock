@@ -654,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "translator-runtime"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "datom-codec",
  "futures-channel",

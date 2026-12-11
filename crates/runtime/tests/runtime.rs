@@ -119,6 +119,7 @@ enum MetaOutput {
 enum Emission {
     Add(i64),
     Hold,
+    Linger,
 }
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq)]
 enum Outcome {
@@ -127,6 +128,15 @@ enum Outcome {
 }
 static ADDED: AtomicUsize = AtomicUsize::new(0);
 static ENTERED: Notify = Notify::const_new();
+static LINGERING: Notify = Notify::const_new();
+static RELEASED: Notify = Notify::const_new();
+/// Held by a lingering emission; dropping its future drops this and says so.
+struct Lingering;
+impl Drop for Lingering {
+    fn drop(&mut self) {
+        RELEASED.notify_one();
+    }
+}
 impl Emittable for Emission {
     type Outcome = Outcome;
     async fn emit(self) -> Outcome {
@@ -137,6 +147,12 @@ impl Emittable for Emission {
             }
             Self::Hold => {
                 ENTERED.notify_one();
+                std::future::pending::<()>().await;
+                Outcome::Held
+            }
+            Self::Linger => {
+                let _lingering = Lingering;
+                LINGERING.notify_one();
                 std::future::pending::<()>().await;
                 Outcome::Held
             }
@@ -572,6 +588,20 @@ async fn shared_sender_dispatches_once_and_classifies_both_unobserved_cases() {
     runtime.abort();
     event(runtime).await.unwrap_err();
     assert_eq!(event(pending).await.unwrap(), Err(Unobserved::Unanswered));
+}
+
+#[tokio::test]
+async fn a_caller_hanging_up_ends_its_emission() {
+    let mut fixture = Fixture::new();
+    fixture.start_runtime();
+    let path = fixture.translator.socket_paths::<Example>().emission;
+    let mut caller = event(UnixStream::connect(&path)).await.unwrap();
+    event(caller.submit(Emission::Linger, frame_capacity()))
+        .await
+        .unwrap();
+    event(LINGERING.notified()).await;
+    drop(caller);
+    event(RELEASED.notified()).await;
 }
 
 #[tokio::test]

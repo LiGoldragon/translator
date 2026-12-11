@@ -154,9 +154,16 @@ impl Handling for Context {
         mut stream: UnixStream,
     ) -> Result<(), RuntimeError> {
         let emission = stream.receive::<C::Emission>(frame_capacity()).await?;
-        let outcome = emission.emit().await;
-        stream.submit(outcome, frame_capacity()).await?;
-        Ok(())
+        let (mut input, mut output) = stream.into_split();
+        // Losing the caller ends the emission: its future is dropped unanswered.
+        let mut byte = [0];
+        tokio::select! {
+            outcome = emission.emit() => {
+                output.submit(outcome, frame_capacity()).await?;
+                Ok(())
+            }
+            _ = input.read(&mut byte) => Ok(()),
+        }
     }
 }
 trait Answering {
