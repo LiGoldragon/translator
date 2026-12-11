@@ -2,9 +2,11 @@
 
 ## translator-serving 0.11.0 and translator-client 0.8.0 — on the nexus that exports DIGEST
 
-Both crates take nexus-exchange 0.10.0, nexus-querying 0.10.0 and
-nexus-serving 0.11.0 (nexus f0b7ad6), with signal 15.0.0 (8f608d2),
-datom-codec 0.41.0 (f95ddde) and translator 0.12.0. Their generated files
+translator-serving takes nexus-exchange 0.10.0, nexus-querying 0.10.0 and
+nexus-serving 0.11.0, and translator-client takes nexus-exchange 0.10.0
+alone, all at nexus f0b7ad6. Both take signal 15.0.0 (8f608d2),
+datom-codec 0.41.0 (f95ddde) under `datom`, and translator 0.12.0 at
+79043b0 as `shared-translator`. Their generated files
 are regenerated with ethos-zero 41.0.0 (ab7a180), and each exports
 `DIGEST`:
 
@@ -20,9 +22,21 @@ client.
 Breaking, in Rust: Signal's major and the codec move. A hand-written
 `Contracted` impl writes
 `const CONTRACT_DIGEST: ContractDigest = Handshake::of_source(ETHOS).contract_digest;`
-where it wrote `CONTRACT_SOURCE`, and greets as before. To upgrade, repin
-the translator crates, the nexus crates, signal 15.0.0, datom-codec f95ddde
-and protos e1d7e966 together.
+where it wrote `CONTRACT_SOURCE`, and greets as before.
+
+To upgrade, repin these together:
+
+- translator, the root crate, at 79043b0, the revision translator-serving
+  and translator-client name as `shared-translator`. Pinned at this
+  release's revision instead, the root is a second translator in the
+  graph, and its `Place` is not the one serving's `TranslatorBootstrap`
+  takes;
+- translator-contract, translator-serving and translator-client at one
+  revision of this release. Serving takes the contract and the client by
+  path, so a contract pinned apart from serving gives a second
+  `NexusFailure`;
+- the nexus crates at f0b7ad6, signal 15.0.0, datom-codec f95ddde and
+  protos e1d7e966.
 
 ## translator 0.12.0 and translator-contract 0.3.0 — each namespace exports its DIGEST
 
@@ -45,8 +59,10 @@ These namespaces are Libraries, so no `Contracted` impl is generated and
 no greeting changes until a contract regenerates against them.
 
 `PlaceResolutionError` and `PlacePreparationError` moved into a module of
-their own. They keep their paths, `translator::placement::*` and the crate
-root, and `placement.ethos` imports `PlacePreparationError` from
+their own. They keep their paths: both stay under `translator::placement`,
+and `PlacePreparationError` stays at the crate root as well, where
+`PlaceResolutionError` never was. `placement.ethos` imports
+`PlacePreparationError` from
 `:crate:place_error:`. That import is hand-written Rust and has no Ethos
 digest, so ethos-zero reports it as an omission and composes no edge
 for it.
@@ -56,7 +72,8 @@ traits are 0.41.0's, where the generated kinds now implement
 `datom_codec::Keying`. To upgrade, repin signal 15.0.0, datom-codec
 f95ddde and protos e1d7e966 together with this revision. A Nexus moves
 this pin with nexus and translator-serving and translator-client, which
-follow.
+follow; the entry above names the revision at which each translator crate
+is pinned.
 
 ## translator-serving 0.10.0 — a pair told to end stops cleanly, and exits 0
 
