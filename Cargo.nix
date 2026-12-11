@@ -2077,8 +2077,15 @@ rec {
       };
       "translator" = rec {
         crateName = "translator";
-        version = "0.9.0";
+        version = "0.10.0";
         edition = "2021";
+        crateBin = [
+          {
+            name = "nexus-configure";
+            path = "src/bin/nexus-configure.rs";
+            requiredFeatures = [ "text" ];
+          }
+        ];
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         dependencies = [
           {

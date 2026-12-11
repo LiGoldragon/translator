@@ -1,5 +1,54 @@
 # Upgrades
 
+## translator 0.10.0 — the place file and nexus-configure, folded in from pko0-90d453
+
+The place file and `nexus-configure` come from the branch pko0-90d453 (translator
+0.6.1, Flow's 0e51dd8, built on the single-crate layout e7cd5bc) and are folded
+into main, on signal 13.0.0, datom-codec 0.40.0, protos 0.37.0 and the workspace.
+Nothing else of main changes; `translator-client` keeps its own configuration
+file, `$XDG_CONFIG_HOME/nexus/<nexus-name>.datom`, and is not unified with this.
+
+A Nexus's place, the shared `Place` of placement.ethos, is read at start from
+its place file, `$XDG_CONFIG_HOME/nexus/<place-name>/<nexus-name>.signal`
+(`$HOME/.config` when the variable is unset or empty): one framed signal
+holding the Place, the same file for every Nexus.
+
+- `translator::place_file`: `ConfigurationHome` (`LocatesConfigurationHome`) and
+  `LocatesPlaceFile` say where a Nexus's place file lies; `ReadsPlaceFile`
+  reads it (a place file is required: where there is none, or the file is not
+  one framed Place, or holds another place or a relative directory, the read is
+  refused naming the file, `Missing` for the first; no default place is
+  resolved); `FindsPlace`, on `PlaceName`, finds the place by the place name and
+  the configuration home, in the place file alone; `WritesPlaceFile` replaces it
+  whole; `CompilesPlace` (feature `text`) compiles a `Compilation`.
+- placement.ethos gains `NexusName`, `FilePath`, `Reason`, `FileFault`,
+  `PlaceFileRefusal`, `DatomFile`, `SignalFile`, `Compilation` and
+  `Configured.[ Compiled.SignalFile Refused.PlaceFileRefusal ]`.
+- The binary `nexus-configure` (feature `text`) compiles a place written in
+  datom into its place file. `packages.<system>.nexus-configure` builds it;
+  `lib.<system>.mkPlaceFile { placeName; runtime; state; }` is a place file as
+  its own derivation, and the `place-file` check builds one.
+
+`Configure` is collapsed. On 0e51dd8 nexus-configure took
+`Configure.[ Compile.Compilation ]`; Ethos Zero 36 refuses a one-variant enum,
+so it takes the `Compilation` itself, written without a head:
+
+```sh
+nexus-configure 'Compile.{ «place.datom» «out.signal» }'   # 0e51dd8
+nexus-configure '{ «place.datom» «out.signal» }'        # 0.10.0
+```
+
+The answer is unchanged: `Compiled.<signal file>` (exit 0), or
+`Refused.<PlaceFileRefusal>` (exit 2). `mkPlaceFile` is called with the same
+arguments and makes the same file.
+
+To move Flow from 0e51dd8 to main: depend on this translator (0.10.0) with the
+rest of the train (signal 13.0.0, datom-codec 0.40.0, protos 0.37.0, the derive
+`datom_codec::Compositional`); `translator::place_file::…`, `nexus-configure`,
+`packages.<system>.nexus-configure` and `lib.<system>.mkPlaceFile` keep their
+paths and arguments. Change only where a script or test spells the old
+`Compile.{ … }` argument of nexus-configure, or matches `Configure`.
+
 ## translator 0.9.0, translator-client 0.6.0 and translator-serving 0.8.0 — one codec for the whole train
 
 The translator crates take the datom-codec, protos and signal every crate

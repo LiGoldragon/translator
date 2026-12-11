@@ -1,6 +1,6 @@
 [package]
 name = "translator"
-version = "0.9.0"
+version = "0.10.0"
 rust-version = "1.89"
 edition = "2021"
 license = "MIT OR Apache-2.0"
@@ -13,6 +13,11 @@ publish = false
 [workspace]
 members = [".", "crates/client", "crates/serving"]
 resolver = "2"
+
+[[bin]]
+name = "nexus-configure"
+path = "src/bin/nexus-configure.rs"
+required-features = ["text"]
 
 [features]
 default = []
