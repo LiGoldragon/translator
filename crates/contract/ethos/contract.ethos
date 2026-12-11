@@ -1,0 +1,23 @@
+Library
+[]                                                     ; imports
+[ NexusFailure.String                                  ; types: what a Nexus answered a call it failed
+  Program.String                                       ; the path of a program a translator calls
+  Argument.String                                      ; one argument of a call
+  Arguments.⟦ Argument ⟧                               ; the arguments of a call, in order
+  Timeout.Integer                                      ; milliseconds one call may run
+  OutputLimit.Integer                                  ; bytes of output kept, both pipes together
+  Bounds.{ Timeout OutputLimit }                       ; what one call runs within
+  ProcessCall.{ Program Arguments Bounds } ]           ; one program, called once with its arguments, within its bounds
+[ Emittable.{ []                                       ; traits: what can be emitted, and the outcome
+              [ Outcome ]                              ;   of what was observed doing it
+              []
+              [ emit.[ Outcome ] ] }
+  Answered.{ [ Sized ]                                 ; what a Nexus socket answers a call with:
+             [ Output ]                                ;   the contract's output, or the Nexus's failure
+             []
+             [ answered:{ [ Self ] [ Result<Output NexusFailure> ] } ] }
+  Enveloping.{ [ Sized ]                               ; the call a Nexus socket answers: one input of a
+               [ Caller Input Response<Answered> ]     ;   contract with the Caller it came from, and what
+               []                                      ;   the socket answers it with
+               [ enveloped:{ [ Caller Input ] [ Self ] } ] } ]
+[]                                                     ; associations

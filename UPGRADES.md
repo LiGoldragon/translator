@@ -1,5 +1,49 @@
 # Upgrades
 
+## translator-contract 0.1.0 and translator-serving 0.9.2 — a translator that names its parts and writes its emissions
+
+A new member, `translator-contract`, holds what a Nexus's own contracts bear,
+every trait of it declared in `ethos/contract.ethos`: `Emittable` on an
+emission, `emit(&self)` with its `Outcome` and no translator argument;
+`Enveloping` on the call a socket answers, which names its `Caller`, its
+`Input` and its `Response`; `Answered` on that answer; and `ProcessCall`, a
+`Program` with its `Arguments` within its `Bounds`, which under the `process`
+feature is itself `Emittable`, its `ProcessOutcome` telling `Returned` from
+`Unstarted`, where no program ran, and `Unfinished`, where one ran and
+returned nothing. It takes nothing from the root crate: a call names its
+Caller's type itself, since Ethos reads an imported kind in a capability's
+input as a trait.
+
+`translator-serving` gains `Translating` and `TranslatorRunning`, declared in
+`ethos/serving.ethos` and implemented under `text`. A `Translator` names its
+two calls and its emission in `Translating`, and the serving implements
+`PublicTranslating`, `MetaTranslating` and `EmissionAnswering` for it.
+`Translating` bounds each call `Enveloping` and the emission
+`EmissionRestoring` and `Emittable`, which is what Ethos says. Each lane's
+implementation asks the rest: a call carries `translator::Caller` and is a
+`NexusCalling` of its response, its input is `Composing` and its output
+`Datomizable`, and an emission's outcome is `Signalizable`. A translator
+whose call or emission lacks one of them is refused by the compiler where it
+is served or run, naming the bound. `TranslatorRunning::run(translator)` is
+the body of a translator's `main`, the bootstrap read from standard input and
+then `serve`; like `serve` it takes the translator as its input and ends in
+`Result<Infallible, TranslatorError>`. No signature of an existing trait
+changed, so a translator written on the four traits still compiles.
+
+`NexusFailure` is declared in `translator-contract` now, since `Answered`
+names it; `translator_serving::NexusFailure` is the same type, at the same
+path.
+
+To upgrade: nothing is required. To take the adapter: in the wire crate,
+implement `Enveloping` for the two calls, with `type Caller =
+translator::Caller`, and `Answered` for their answers; implement `Emittable`
+for the emission where it is declared, behind a feature of that crate which
+turns on `translator-contract/process` if it calls a program; and replace the
+impls of `PublicTranslating`, `MetaTranslating` and `EmissionAnswering` with
+one `impl Translating`, keeping `impl Translator`. A `main` returning
+`Result<(), TranslatorError>` writes
+`match TranslatorRunning::run(translator)? {}`.
+
 ## translator-serving 0.9.1 — LaunchFailure is an error in every feature set
 
 `LaunchFailure`'s `Display`, `std::error::Error` and `From<Box<dyn Error>>`

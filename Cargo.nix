@@ -63,6 +63,16 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
+    "translator-contract" = rec {
+      packageId = "translator-contract";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "translator-contract";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
     "translator-serving" = rec {
       packageId = "translator-serving";
       build = internal.buildRustCrateWithFeatures {
@@ -2180,9 +2190,51 @@ rec {
         };
         resolvedDefaultFeatures = [ "datom" "default" ];
       };
+      "translator-contract" = rec {
+        crateName = "translator-contract";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/contract; };
+        libName = "translator_contract";
+        dependencies = [
+          {
+            name = "datom-codec";
+            packageId = "datom-codec";
+            optional = true;
+          }
+          {
+            name = "nix";
+            packageId = "nix";
+            optional = true;
+            features = [ "fs" "poll" "process" "signal" ];
+          }
+          {
+            name = "protos";
+            packageId = "protos";
+            optional = true;
+          }
+          {
+            name = "rkyv";
+            packageId = "rkyv";
+            usesDefaultFeatures = false;
+            features = [ "std" "bytecheck" "little_endian" "pointer_width_32" "unaligned" ];
+          }
+          {
+            name = "rustix";
+            packageId = "rustix";
+            optional = true;
+            features = [ "process" ];
+          }
+        ];
+        features = {
+          "datom" = [ "dep:datom-codec" "dep:protos" ];
+          "process" = [ "dep:nix" "dep:rustix" ];
+        };
+        resolvedDefaultFeatures = [ "datom" "default" "process" ];
+      };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.9.1";
+        version = "0.9.2";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";
@@ -2246,6 +2298,10 @@ rec {
             usesDefaultFeatures = false;
             features = [ "unix" ];
           }
+          {
+            name = "translator-contract";
+            packageId = "translator-contract";
+          }
         ];
         devDependencies = [
           {
@@ -2271,7 +2327,7 @@ rec {
           }
         ];
         features = {
-          "datom" = [ "dep:datom-codec" "dep:protos" "nexus-exchange/datom" "shared-translator/datom" ];
+          "datom" = [ "dep:datom-codec" "dep:protos" "nexus-exchange/datom" "shared-translator/datom" "translator-contract/datom" ];
           "text" = [ "datom" "shared-translator/text" ];
         };
         resolvedDefaultFeatures = [ "datom" "default" "text" ];

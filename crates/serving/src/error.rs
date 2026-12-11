@@ -3,8 +3,9 @@
 use nexus_exchange::ExchangeError;
 use nexus_exchange::lane::TransportError;
 use shared_translator::FrameError;
+use translator_contract::NexusFailure;
 
-use crate::generated::{LaunchFailure, NexusFailure};
+use crate::generated::LaunchFailure;
 
 /// What goes wrong serving one connection. A failure answered to a client is
 /// this error's text.

@@ -6,11 +6,11 @@ Library
   :crate:translating:[ Translator ]
   :crate:calling:[ EmissionRestoring ]
   :crate:error:[ TranslatorError ]
+  :translator_contract:[ Enveloping Emittable ]
   :std:borrow:[ Borrow ]
   :std:convert:[ AsRef Infallible ]
   :core:primitive:[ str ] ]
 [ Endpoint.[ Public Meta ]                             ; types
-  NexusFailure.String
   NodeLimit.Integer
   DepthLimit.Integer
   TextLimits.{ NodeLimit DepthLimit }
@@ -35,5 +35,12 @@ Library
   PairRunning.[ launch:{ [ Self ] [ Result<Infallible LaunchFailure> ] } ]  ; the pair started, each bootstrapped with the other; ends only in failure
   IntegerArguments.[ integer!{ [ AsRef<str> ] [ Result<Integer LaunchFailure> ] } ]  ; the next argument as an integer, the name naming it when missing
   TranslatorServing.[ serve:{ [ Self Borrow<TranslatorBootstrap> ]  ; both sockets of the bootstrap's place served; ends only
-                              [ Result<Infallible TranslatorError> ] } ] ]  ;   when the ordinary listener fails
+                              [ Result<Infallible TranslatorError> ] } ]  ;   when the ordinary listener fails
+  Translating.{ [ Translator ]                        ; what a Nexus's translator names beside its Nexus: the
+                [ PublicCall<Enveloping>               ;   call each of the Nexus's two sockets answers, and
+                  MetaCall<Enveloping>                 ;   its emission, which says how it is emitted
+                  Emission<EmissionRestoring Emittable> ]
+                []
+                [] }
+  TranslatorRunning.[ run:{ [ Self ] [ Result<Infallible TranslatorError> ] } ] ]  ; a translator's whole run, the body of its main: its bootstrap read, then served
 []                                                     ; associations

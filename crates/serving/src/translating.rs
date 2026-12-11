@@ -5,11 +5,11 @@ use datom_codec::{Composing, Datomizable};
 use nexus_exchange::Named;
 #[cfg(feature = "text")]
 use shared_translator::Caller;
+#[cfg(feature = "text")]
+use translator_contract::NexusFailure;
 
 #[cfg(feature = "text")]
 use crate::calling::NexusCalling;
-#[cfg(feature = "text")]
-use crate::generated::NexusFailure;
 
 /// A translator: the process that speaks text for the Nexus `Component`. It
 /// keeps nothing: every value a person sets is the Nexus's, kept in its

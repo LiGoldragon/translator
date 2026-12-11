@@ -1,6 +1,6 @@
 [package]
 name = "translator-serving"
-version = "0.9.1"
+version = "0.9.2"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -13,7 +13,7 @@ publish = false
 # there. Without it the crate holds its kinds, its errors and its calls.
 [features]
 default = []
-datom = ["dep:datom-codec", "dep:protos", "nexus-exchange/datom", "shared-translator/datom"]
+datom = ["dep:datom-codec", "dep:protos", "nexus-exchange/datom", "shared-translator/datom", "translator-contract/datom"]
 text = ["datom", "shared-translator/text"]
 
 [dependencies]
@@ -28,6 +28,7 @@ rustix = { version = "1", features = ["process", "rand"] }
 shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "834a40c484ebb35977ccfcac282afa8b8013a536", default-features = false, features = ["unix"] }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "5864ab82392be20e01708a01c92c2e3638c49461", default-features = false }
 tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "rt", "signal"] }
+translator-contract = { path = "../contract", version = "0.1.0" }
 
 [dev-dependencies]
 futures-channel = { version = "0.3.34", default-features = false, features = ["std"] }

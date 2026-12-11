@@ -50,9 +50,10 @@ domain configuration remain in each Nexus.
 
 ## The text lanes and the pair launcher every translator shares
 
-Two members of this workspace hold what every translator process does alike,
-so a translator writes only its own bodies. Each takes this crate from git at
-the revision the nexus crates take, so a consumer locks one revision of it.
+Three members of this workspace hold what every translator process does
+alike, so a translator writes only its own bodies. The client and the serving
+take this crate from git at the revision the nexus crates take, so a consumer
+locks one revision of it; the contract takes nothing from it.
 
 `translator-client` is the CLI's end. A CLI takes its one datom alone:
 `TextInvocation::run::<Nexus>(lane, args)` reads the place from the CLI's
@@ -94,4 +95,33 @@ prepares the place, starts both processes, hands the Nexus its
 `nexus_serving::NexusBootstrap` with a fresh `InstanceId` (`FreshInstance`),
 naming the translator, and the translator its own, and stops the survivor.
 A translator implements `Translator`, `PublicTranslating`,
-`MetaTranslating` and `EmissionAnswering` for its own type.
+`MetaTranslating` and `EmissionAnswering` for its own type, or, where its
+Nexus's contracts bear the traits of `translator-contract`, `Translator` and
+`Translating` alone: it names its Nexus, then its two calls and its emission,
+the serving implements the other three for it, and its `main` is
+`TranslatorRunning::run`. `Translating` and `TranslatorRunning` are declared
+in the serving's Ethos, as its other traits are; what a lane needs of a call
+or an emission beyond what Ethos says, its input read from text, its output
+written as text, its outcome sent as Signal, is asked where the serving
+implements the lane.
+
+`translator-contract` is what a Nexus's own contracts bear, so the serving
+carries them and a translator writes each emission's own way of being
+emitted and nothing else. It is light, since the Nexus links it too: it takes
+nothing from this crate, and its traits are all declared in its Ethos. An
+emission bears `Emittable`, `emit(&self)` with its `Outcome`: it takes no
+translator, for every value its call is made with is the Nexus's and comes
+inside it. The call a Nexus socket answers bears `Enveloping`, one input of
+a contract with its Caller, whose type the call names itself, and what the
+socket answers bears `Answered`, the contract's output or the
+`NexusFailure`. `ProcessCall` is the one call
+every translator can make, a `Program` with its `Arguments` within its
+`Bounds`, a `Timeout` in milliseconds and an `OutputLimit` in bytes over
+both pipes; a Nexus puts the program and the bounds in its own emission, and
+the translator makes the call of them. Under the `process` feature, which a
+translator turns on, a `ProcessCall` is `Emittable`: it runs the program as
+a process group of its own with no input, waits on its pipes, its end and
+the deadline, and its `ProcessOutcome` tells by how far the call got,
+`Returned` with the status and what both pipes wrote, `Unstarted` when no
+program ran, `Unfinished` when one ran and returned nothing, killed with its
+whole group and reaped. Under `datom` its kinds read and write as text.

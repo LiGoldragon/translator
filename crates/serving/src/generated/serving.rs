@@ -18,13 +18,6 @@ pub enum Endpoint {
     Meta,
 }
 #[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
-pub struct NexusFailure(pub alloc::string::String);
-#[rustfmt::skip]
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(
     feature = "datom",
@@ -144,6 +137,20 @@ pub trait TranslatorServing {
     fn serve<N: std::borrow::Borrow<TranslatorBootstrap>>(
         input_0: Self,
         input_1: N,
+    ) -> core::result::Result<std::convert::Infallible, crate::error::TranslatorError>
+    where
+        Self: Sized;
+}
+#[rustfmt::skip]
+pub trait Translating: crate::translating::Translator {
+    type PublicCall: translator_contract::Enveloping;
+    type MetaCall: translator_contract::Enveloping;
+    type Emission: crate::calling::EmissionRestoring + translator_contract::Emittable;
+}
+#[rustfmt::skip]
+pub trait TranslatorRunning {
+    fn run(
+        input: Self,
     ) -> core::result::Result<std::convert::Infallible, crate::error::TranslatorError>
     where
         Self: Sized;

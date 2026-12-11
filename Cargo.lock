@@ -639,8 +639,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "translator-contract"
+version = "0.1.0"
+dependencies = [
+ "datom-codec",
+ "nix",
+ "protos",
+ "rkyv",
+ "rustix",
+]
+
+[[package]]
 name = "translator-serving"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "datom-codec",
  "futures-channel",
@@ -656,6 +667,7 @@ dependencies = [
  "tokio",
  "translator",
  "translator-client",
+ "translator-contract",
 ]
 
 [[package]]

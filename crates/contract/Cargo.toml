@@ -1,0 +1,34 @@
+[package]
+name = "translator-contract"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/LiGoldragon/translator"
+description = "What a Nexus's own contracts bear for its translator: the emission that says how it is emitted, the call a Nexus socket answers and the answer to it, and the bounded process call an emission is made with."
+publish = false
+
+# The kinds and the traits are compiled for every consumer, the Nexus among
+# them, which names them in its contracts. Reading and writing them as text
+# is per consumer, under `datom`. Running a process is the translator's
+# alone, under `process`.
+[features]
+default = []
+datom = ["dep:datom-codec", "dep:protos"]
+process = ["dep:nix", "dep:rustix"]
+
+[dependencies]
+datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "740e59ca7f30ab6faa675537d896fb9a38f46d1c", optional = true }
+nix = { version = "0.30", features = ["fs", "poll", "process", "signal"], optional = true }
+protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }
+rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
+rustix = { version = "1", features = ["process"], optional = true }
+
+[[test]]
+name = "process"
+required-features = ["process"]
+
+[lints.rust]
+unsafe_code = "forbid"
+unused = { level = "warn", priority = -1 }
+dead_code = "warn"

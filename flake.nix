@@ -27,6 +27,7 @@
           {
             translator = check "translator" [ "default" "datom" "text" "unix" ];
             translator-client = check "translator-client" [ "default" "datom" ];
+            translator-contract = check "translator-contract" [ "default" "datom" "process" ];
             translator-serving = check "translator-serving" [ "default" "datom" "text" ];
           };
 
@@ -50,12 +51,16 @@
           {
             # The placement tests under the default feature set alone.
             test-default-placement = check "translator" [ "default" ];
+            # translator-contract holds its kinds and traits with no feature, as
+            # a Nexus links it.
+            contract-without-features = check "translator-contract" [ "default" ];
             # translator-serving holds its kinds, errors and calls without `text`.
             serving-without-text = check "translator-serving" [ "default" ];
             identity-generated = generated "identity" ./identity.ethos ./generated/identity.rs;
             placement-generated = generated "placement" ./placement.ethos ./generated/placement.rs;
             unix-generated = generated "unix" ./unix.ethos ./generated/unix.rs;
             client-generated = generated "client" ./crates/client/ethos/client.ethos ./crates/client/src/generated/client.rs;
+            contract-generated = generated "contract" ./crates/contract/ethos/contract.ethos ./crates/contract/src/generated/contract.rs;
             serving-generated = generated "serving" ./crates/serving/ethos/serving.ethos ./crates/serving/src/generated/serving.rs;
             # Every member is rustfmt-clean, as `cargo fmt --all --check` reads it
             # in development; each generated module is kept out by its
@@ -68,6 +73,7 @@
             '';
             doc = doc "translator" [ "default" "datom" "text" "unix" ] [ "-D" "warnings" ];
             doc-translator-client = doc "translator-client" [ "default" "datom" ] [ "-D" "warnings" ];
+            doc-translator-contract = doc "translator-contract" [ "default" "datom" "process" ] [ "-D" "warnings" ];
             doc-translator-serving = doc "translator-serving" [ "default" "datom" "text" ] [ "-D" "warnings" ];
             # A place file made by mkPlaceFile, the tool run over a datom.
             place-file = self.lib.${pkgs.stdenv.hostPlatform.system}.mkPlaceFile {

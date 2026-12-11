@@ -32,12 +32,18 @@
 //! What a translator writes is its own bodies: [`Translator`] names its
 //! Nexus, [`PublicTranslating`] and [`MetaTranslating`] its two contracts and
 //! the calls carrying them, and [`EmissionAnswering`] what it does for an
-//! emission. The kinds declared in `ethos/serving.ethos` are generated into
+//! emission. A translator whose Nexus's contracts bear the traits of
+//! `translator-contract` writes the first alone: it names its Nexus, then its
+//! two calls and its emission ([`Translating`]), the serving implements the
+//! other three for it, and its `main` is one call ([`TranslatorRunning`]). The
+//! kinds and the traits declared in `ethos/serving.ethos` are generated into
 //! `src/generated/serving.rs` by ethos-zero; the flake's check refuses a
 //! committed generation that differs from what the source generates.
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "text")]
+mod adapter;
 mod bootstrap;
 mod budget;
 mod calling;
@@ -54,6 +60,8 @@ mod pair;
 mod server;
 mod translating;
 
+#[cfg(feature = "text")]
+pub use adapter::{Translating, TranslatorRunning};
 pub use bootstrap::BootstrapReading;
 pub use budget::ValidTextBudget;
 pub use calling::{EmissionRestoring, NexusCalling};
@@ -61,8 +69,8 @@ pub use calling::{EmissionRestoring, NexusCalling};
 pub use connection::{Connection, ConnectionServing};
 pub use error::TranslatorError;
 pub use generated::{
-    Budgeting, DepthLimit, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable,
-    NexusFailure, NodeLimit, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
+    Budgeting, DepthLimit, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable, NodeLimit,
+    Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use instance::FreshInstance;
 pub use nexus_serving::{InstanceId, NexusBootstrap, Rejection};
@@ -73,3 +81,4 @@ pub use server::TranslatorServing;
 pub use translating::Translator;
 #[cfg(feature = "text")]
 pub use translating::{MetaTranslating, PublicTranslating};
+pub use translator_contract::NexusFailure;
