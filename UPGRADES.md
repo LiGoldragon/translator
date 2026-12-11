@@ -7,9 +7,11 @@ When the launcher is told to end, by SIGTERM or SIGINT, it stops both
 children and returns `PairStopped::Terminated` or `PairStopped::Interrupted`,
 so a pair binary exits 0 and systemd records a stop as clean, not as failed.
 A child that ends first is still a `LaunchFailure`, and the binary exits 1.
-A signal read in the same moment as a child's end is the reason: a stop of
-the whole process group, systemd's default `KillMode=control-group`, reaches
-the children with the launcher.
+A signal read in the same moment as a child's end, or on the driver's next
+turn after it, is the reason: a stop of the whole process group, systemd's
+default `KillMode=control-group`, reaches the children with the launcher.
+Such a stop during the bootstrap, which ends a child before its frame is
+written, is a clean stop too.
 
 To upgrade, in each pair binary's `main`, which returns
 `Result<(), Box<dyn std::error::Error>>`, write

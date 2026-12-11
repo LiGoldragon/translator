@@ -112,8 +112,12 @@ impl<A: Iterator<Item = String>> IntegerArguments for A {
 /// SIGTERM and SIGINT are caught from before either child starts, so a
 /// signal at any moment after is read; each child starts with neither caught
 /// nor blocked, since exec resets a caught signal. A signal read in the same
-/// moment as a child's end is the reason, since a stop of the whole process
-/// group, as systemd's, reaches the children with it.
+/// moment as a child's end, or on the turn after it, is the reason, since a
+/// stop of the whole process group, as systemd's, reaches the children with
+/// it. Such a stop during the
+/// bootstrap ends a child before its frame is written, so a bootstrap that
+/// fails is a clean stop when the launcher was told to end, and a failure
+/// otherwise.
 impl PairRunning for Pairing {
     fn launch(pairing: Self) -> Result<PairStopped, LaunchFailure> {
         pairing.run().map_err(LaunchFailure::from)
@@ -149,6 +153,17 @@ impl Pairing {
                 return Err(error.into());
             }
         };
+        let (nexus_ended, translator_ended) = match nexus
+            .ended()
+            .and_then(|nexus_ended| Ok((nexus_ended, translator.ended()?)))
+        {
+            Ok(ended) => ended,
+            Err(error) => {
+                nexus.stop();
+                translator.stop();
+                return Err(error);
+            }
+        };
         let user_id = UserId(i64::from(Uid::current().as_raw()));
         let translator_process = ProcessId(i64::from(translator.id()));
         let bootstrapped = (|| -> Result<(), Failure> {
@@ -170,14 +185,13 @@ impl Pairing {
         if let Err(error) = bootstrapped {
             nexus.stop();
             translator.stop();
-            return Err(error);
+            return match runtime.block_on(told.awaited(&nexus_ended, &translator_ended))? {
+                Ending::Told(stopped) => Ok(stopped),
+                Ending::Nexus | Ending::Translator => Err(error),
+            };
         }
 
-        let ending = (|| -> Result<Ending, Failure> {
-            let nexus_ended = nexus.ended()?;
-            let translator_ended = translator.ended()?;
-            runtime.block_on(told.awaited(&nexus_ended, &translator_ended))
-        })();
+        let ending = runtime.block_on(told.awaited(&nexus_ended, &translator_ended));
         nexus.stop();
         translator.stop();
         match ending? {
@@ -216,16 +230,40 @@ impl Told {
     }
 
     /// Waits for the first event: a signal caught, or a child's pidfd
-    /// readable once it ends. A signal is read first of what is ready.
+    /// readable once it ends. A signal is read first of what is ready, and a
+    /// child's end is read as the reason only once the driver has turned
+    /// again with no signal caught: a signal to the whole group is pending at
+    /// the launcher before any child can end of it, but its handler runs as
+    /// the poll that returned the child's end returns, so what the handler
+    /// writes reaches the driver on its next turn.
     async fn awaited(mut self, nexus: &OwnedFd, translator: &OwnedFd) -> Result<Ending, Failure> {
         let nexus = AsyncFd::with_interest(nexus.as_fd(), Interest::READABLE)?;
         let translator = AsyncFd::with_interest(translator.as_fd(), Interest::READABLE)?;
+        let ended = tokio::select! {
+            biased;
+            stopped = self.told() => return Ok(Ending::Told(stopped)),
+            ended = nexus.readable() => ended.map(|_| Ending::Nexus)?,
+            ended = translator.readable() => ended.map(|_| Ending::Translator)?,
+        };
+        Ok(self.caught().await.map_or(ended, Ending::Told))
+    }
+
+    /// Waits for a signal, SIGTERM read first.
+    async fn told(&mut self) -> PairStopped {
         tokio::select! {
             biased;
-            _ = self.terminate.recv() => Ok(Ending::Told(PairStopped::Terminated)),
-            _ = self.interrupt.recv() => Ok(Ending::Told(PairStopped::Interrupted)),
-            ended = nexus.readable() => ended.map(|_| Ending::Nexus).map_err(Into::into),
-            ended = translator.readable() => ended.map(|_| Ending::Translator).map_err(Into::into),
+            _ = self.terminate.recv() => PairStopped::Terminated,
+            _ = self.interrupt.recv() => PairStopped::Interrupted,
+        }
+    }
+
+    /// A signal caught by the driver's next turn, if one is: `yield_now`
+    /// wakes the launch only after the driver has turned.
+    async fn caught(&mut self) -> Option<PairStopped> {
+        tokio::select! {
+            biased;
+            stopped = self.told() => Some(stopped),
+            () = tokio::task::yield_now() => None,
         }
     }
 }

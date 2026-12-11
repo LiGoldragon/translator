@@ -9,7 +9,10 @@
 //! translator's pair binary does; run without it, it runs each case against
 //! a launcher of itself. Each child is a shell script that prints its process
 //! identifier on the launcher's standard output and then sleeps, so the test
-//! reads both identifiers as they are written.
+//! reads both identifiers as they are written; where the launcher is stopped
+//! as it starts, its translator is this binary itself, run with no argument
+//! as a pair's children are, which waits for its end with no shell's start
+//! before it, since a shell that is starting can catch SIGTERM and go on.
 
 use std::io::{BufRead, BufReader, Read};
 use std::os::unix::process::CommandExt as _;
@@ -25,9 +28,11 @@ const LAUNCHER: &str = "TRANSLATOR_PAIR_LAUNCHER";
 
 fn main() -> ExitCode {
     if std::env::var_os(LAUNCHER).is_some() {
-        return match Pairing::from_arguments(std::env::args().skip(1).collect())
-            .and_then(Pairing::launch)
-        {
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+        if arguments.is_empty() {
+            waiting()
+        }
+        return match Pairing::from_arguments(arguments).and_then(Pairing::launch) {
             Ok(_stopped) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("{error}");
@@ -58,6 +63,21 @@ fn main() -> ExitCode {
         ),
     ] {
         case.run(name);
+        println!("test {name} ... ok");
+    }
+    for (name, nexus, stopped) in [
+        (
+            "a_launcher_stopped_with_its_whole_group_as_it_starts_stops_cleanly",
+            "kill -TERM 0",
+            true,
+        ),
+        (
+            "a_nexus_that_ends_before_its_bootstrap_fails_the_launch",
+            "exit 0",
+            false,
+        ),
+    ] {
+        starting(name, nexus, stopped);
         println!("test {name} ... ok");
     }
     ExitCode::SUCCESS
@@ -203,19 +223,78 @@ impl Launched {
     }
 }
 
+/// A launcher whose Nexus runs `nexus` as it starts, before its bootstrap is
+/// read, and whose translator is this binary waiting: the launch is a clean
+/// stop when `stopped`, and a failure otherwise; either way no process of its
+/// group is left.
+fn starting(name: &str, nexus: &str, stopped: bool) {
+    let directory = fixture(name);
+    let place = Place {
+        place_name: PlaceName("counter".into()),
+        runtime: Runtime(directory.join("runtime").to_string_lossy().into_owned()),
+        state: State(directory.join("state").to_string_lossy().into_owned()),
+    };
+    let nexus = written(&directory, "nexus", &format!("#!/bin/sh\n{nexus}\n"));
+    let this = std::env::current_exe().expect("this binary");
+    let launcher = Command::new(&this)
+        .process_group(0)
+        .env(LAUNCHER, "1")
+        .args([
+            shared_translator::encode(&place),
+            nexus.to_string_lossy().into_owned(),
+            this.to_string_lossy().into_owned(),
+            "1000".into(),
+            "4096".into(),
+            "5".into(),
+            "64".into(),
+            "8".into(),
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the launcher starts");
+    let group = launcher_pid(&launcher);
+    let ended = launcher.wait_with_output().expect("the launcher ends");
+    let reported = String::from_utf8_lossy(&ended.stderr);
+    assert_eq!(
+        ended.status.success(),
+        stopped,
+        "{name}: {} {reported}",
+        ended.status
+    );
+    assert!(
+        killpg(group, None).is_err(),
+        "{name}: no process of the pair's group is left"
+    );
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+/// A child of a pair this binary launched: it waits until a signal's default
+/// action ends it.
+fn waiting() -> ! {
+    loop {
+        std::thread::park();
+    }
+}
+
 fn launcher_pid(launcher: &Child) -> Pid {
     Pid::from_raw(i32::try_from(launcher.id()).expect("a pid"))
 }
 
 /// A child of the pair: a script that reports itself and sleeps.
 fn script(directory: &Path, member: &str) -> PathBuf {
+    written(
+        directory,
+        member,
+        &format!("#!/bin/sh\necho {member} $$\nexec sleep 600\n"),
+    )
+}
+
+/// A child of the pair: a script of `text`.
+fn written(directory: &Path, member: &str, text: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let path = directory.join(member);
-    std::fs::write(
-        &path,
-        format!("#!/bin/sh\necho {member} $$\nexec sleep 600\n"),
-    )
-    .expect("the script is written");
+    std::fs::write(&path, text).expect("the script is written");
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
         .expect("the script is executable");
     path
