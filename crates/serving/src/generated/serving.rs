@@ -87,8 +87,64 @@ pub struct Pairing {
     pub text_limits: TextLimits,
 }
 #[rustfmt::skip]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(
+    feature = "datom",
+    derive(datom_codec::Datomizable, datom_codec::Compositional)
+)]
+pub struct LaunchFailure(pub alloc::string::String);
+#[rustfmt::skip]
 pub trait EmissionAnswering: crate::translating::Translator {
     type Emission: crate::calling::EmissionRestoring;
     type Outcome: signal::Signalizable;
     fn emitted(&self, input: Self::Emission) -> Self::Outcome;
+}
+#[rustfmt::skip]
+pub trait BootstrapReading: Sized {
+    fn read_standard_input() -> core::result::Result<Self, crate::error::TranslatorError>
+    where
+        Self: Sized;
+}
+#[rustfmt::skip]
+pub trait FreshInstance: Sized {
+    fn fresh() -> core::result::Result<Self, crate::error::TranslatorError>
+    where
+        Self: Sized;
+}
+#[rustfmt::skip]
+pub trait Budgeting {
+    type Budget;
+    fn budget(&self) -> Self::Budget;
+}
+#[rustfmt::skip]
+pub trait PairReading: Sized {
+    fn from_arguments(
+        input: alloc::vec::Vec<alloc::string::String>,
+    ) -> core::result::Result<Self, LaunchFailure>
+    where
+        Self: Sized;
+}
+#[rustfmt::skip]
+pub trait PairRunning {
+    fn launch(
+        input: Self,
+    ) -> core::result::Result<std::convert::Infallible, LaunchFailure>
+    where
+        Self: Sized;
+}
+#[rustfmt::skip]
+pub trait IntegerArguments {
+    fn integer<N: std::convert::AsRef<core::primitive::str>>(
+        &mut self,
+        input: N,
+    ) -> core::result::Result<i64, LaunchFailure>;
+}
+#[rustfmt::skip]
+pub trait TranslatorServing {
+    fn serve<N: std::borrow::Borrow<TranslatorBootstrap>>(
+        input_0: Self,
+        input_1: N,
+    ) -> core::result::Result<std::convert::Infallible, crate::error::TranslatorError>
+    where
+        Self: Sized;
 }

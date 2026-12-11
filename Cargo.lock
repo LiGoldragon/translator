@@ -267,8 +267,8 @@ dependencies = [
 
 [[package]]
 name = "nexus"
-version = "0.14.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
+version = "0.15.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
 dependencies = [
  "ethos-zero",
  "futures-util",
@@ -280,8 +280,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-exchange"
-version = "0.8.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
+version = "0.9.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
 dependencies = [
  "datom-codec",
  "protos",
@@ -292,8 +292,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-querying"
-version = "0.8.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
+version = "0.9.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
 dependencies = [
  "nexus-exchange",
  "rkyv",
@@ -302,8 +302,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-serving"
-version = "0.9.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
+version = "0.10.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "translator-client"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -640,7 +640,7 @@ dependencies = [
 
 [[package]]
 name = "translator-serving"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "datom-codec",
  "futures-channel",

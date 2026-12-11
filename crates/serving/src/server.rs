@@ -1,6 +1,8 @@
 //! A translator's two sockets, each accepted on a thread of its own and each
 //! connection served on a thread of its own.
 
+use std::borrow::Borrow;
+use std::convert::Infallible;
 use std::sync::Arc;
 
 use nexus_exchange::{Named, RetryingAccept, ValidAdmission};
@@ -11,22 +13,23 @@ use crate::budget::ValidTextBudget;
 use crate::connection::{Connection, ConnectionServing};
 use crate::error::TranslatorError;
 use crate::generated::EmissionAnswering;
+pub use crate::generated::TranslatorServing;
 use crate::generated::{Endpoint, TranslatorBootstrap};
 use crate::translating::{MetaTranslating, PublicTranslating, Translator};
 
-pub trait TranslatorServing {
-    /// Binds both translator sockets of the place the bootstrap names and
-    /// serves the meta socket on a thread of its own
-    /// and the ordinary socket on this one. It returns only when the ordinary
-    /// listener fails; the meta listener failing ends the process.
-    fn serve(self, bootstrap: &TranslatorBootstrap) -> Result<(), TranslatorError>;
-}
-
+/// Both translator sockets of the place the bootstrap names are bound, the
+/// meta socket served on a thread of its own and the ordinary socket on this
+/// one. It returns only when the ordinary listener fails; the meta listener
+/// failing ends the process.
 impl<T> TranslatorServing for T
 where
     T: PublicTranslating + MetaTranslating + EmissionAnswering,
 {
-    fn serve(self, bootstrap: &TranslatorBootstrap) -> Result<(), TranslatorError> {
+    fn serve<Bootstrap: Borrow<TranslatorBootstrap>>(
+        translator: Self,
+        bootstrap: Bootstrap,
+    ) -> Result<Infallible, TranslatorError> {
+        let bootstrap = bootstrap.borrow();
         let admission = ValidAdmission::try_from(&bootstrap.admission)
             .map_err(|message| TranslatorError::Signal(message.into()))?;
         let budget = ValidTextBudget::try_from(&bootstrap.text_limits)
@@ -35,18 +38,17 @@ where
         let public = OwnedListener::bind(paths.translator).map_err(TranslatorError::Io)?;
         let meta = OwnedListener::bind(paths.meta_translator).map_err(TranslatorError::Io)?;
         let listening = Listening {
-            translator: Arc::new(self),
+            translator: Arc::new(translator),
             place: Arc::new(bootstrap.place.clone()),
             admission,
             budget,
         };
         let meta_listening = listening.clone();
         std::thread::spawn(move || {
-            if let Err(error) = meta_listening.accept(&meta, Endpoint::Meta) {
-                let title = T::Component::title().0;
-                eprintln!("{title} translator meta listener failed permanently: {error}");
-                std::process::exit(1);
-            }
+            let Err(error) = meta_listening.accept(&meta, Endpoint::Meta);
+            let title = T::Component::title().0;
+            eprintln!("{title} translator meta listener failed permanently: {error}");
+            std::process::exit(1);
         });
         listening.accept(&public, Endpoint::Public)
     }
@@ -77,7 +79,11 @@ where
 {
     /// Accepts every connection to `listener`, each served on a thread of its
     /// own, until accepting fails for good.
-    fn accept(&self, listener: &OwnedListener, endpoint: Endpoint) -> Result<(), TranslatorError> {
+    fn accept(
+        &self,
+        listener: &OwnedListener,
+        endpoint: Endpoint,
+    ) -> Result<Infallible, TranslatorError> {
         loop {
             let (mut stream, _) = listener
                 .listener()

@@ -13,9 +13,10 @@ use nexus_serving::{Rejection, SocketPaths};
 use shared_translator::placement::Place;
 use signal::{ByteViewable, FrameCapacity, Signalizable};
 
-use crate::budget::{Budgeting, ValidTextBudget};
+use crate::budget::ValidTextBudget;
 use crate::calling::{EmissionRestoring, NexusCalling};
 use crate::error::TranslatorError;
+use crate::generated::Budgeting;
 use crate::generated::EmissionAnswering;
 use crate::generated::{Endpoint, NexusFailure};
 use crate::translating::{MetaTranslating, PublicTranslating};
@@ -116,7 +117,7 @@ where
     {
         let mut budget = self.budget.budget();
         let text = request.text().map_err(TranslatorError::Transport)?;
-        let query = shared_translator::decode::<Input>(text, &mut budget)
+        let query = shared_translator::decode::<Input>(&text, &mut budget)
             .map_err(TranslatorError::Unreadable)?;
         call(query).call(
             socket,

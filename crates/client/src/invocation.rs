@@ -8,8 +8,9 @@ use shared_translator::placement::PlaceResolutionError;
 
 use crate::client::{ClientError, TextClient, TextRequesting, TranslatorPlacing};
 use crate::configuration::{ConfigurationFile, ConfigurationLocating};
+pub use crate::generated::AnswerPrinting;
 use crate::generated::ConfigurationReading;
-use crate::generated::{ConfigurationRefusal, TextLane};
+use crate::generated::{ConfigurationRefusal, Printed, TextLane};
 
 /// The text lane a CLI speaks on, and the one datom it sends.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,18 +64,16 @@ impl Invoking for TextInvocation {
     }
 }
 
-pub trait AnswerPrinting {
-    /// Sends the datom and prints each answer on a line of its own, until
-    /// the translator ends them.
-    fn print_answers(&self) -> Result<(), ClientError>;
-}
-
+/// The datom is sent and each answer printed on a line of its own, until the
+/// translator ends them.
 impl AnswerPrinting for TextInvocation {
-    fn print_answers(&self) -> Result<(), ClientError> {
-        self.client.request_stream(&self.text, |answer| {
-            println!("{answer}");
-            true
-        })
+    fn print_answers(&self) -> Result<Printed, ClientError> {
+        self.client
+            .request_stream(&self.text, |answer| {
+                println!("{answer}");
+                true
+            })
+            .map(|()| Printed {})
     }
 }
 
@@ -97,7 +96,7 @@ impl TextCommand for TextInvocation {
             });
         match invocation {
             Ok(invocation) => match invocation.print_answers() {
-                Ok(()) => ExitCode::SUCCESS,
+                Ok(Printed {}) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("{error}");
                     ExitCode::FAILURE

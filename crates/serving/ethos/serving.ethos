@@ -1,9 +1,14 @@
 Library
 [ :shared_translator:[ Place ]            ; imports
   :nexus_exchange:[ Admission ]
+  :nexus_serving:[ InstanceId ]
   :signal:[ Signalizable ]
   :crate:translating:[ Translator ]
-  :crate:calling:[ EmissionRestoring ] ]
+  :crate:calling:[ EmissionRestoring ]
+  :crate:error:[ TranslatorError ]
+  :std:borrow:[ Borrow ]
+  :std:convert:[ AsRef Infallible ]
+  :core:primitive:[ str ] ]
 [ Endpoint.[ Public Meta ]                             ; types
   NexusFailure.String
   NodeLimit.Integer
@@ -12,10 +17,23 @@ Library
   TranslatorBootstrap.{ Place Admission TextLimits }   ; TextLimits: the budget all text is read within
   NexusExecutable.String
   TranslatorExecutable.String
-  Pairing.{ Place NexusExecutable TranslatorExecutable Admission TextLimits } ]
+  Pairing.{ Place NexusExecutable TranslatorExecutable Admission TextLimits }
+  LaunchFailure.String ]                               ; what refused or ended a pair launch, in words
 [ EmissionAnswering.{ [ Translator ]                  ; traits: the emission lane, what the translator
                       [ Emission<EmissionRestoring>    ;   does in the world when its Nexus asks
                         Outcome<Signalizable> ]
                       []
-                      [ emitted.{ [ Emission ] [ Outcome ] } ] } ]
+                      [ emitted.{ [ Emission ] [ Outcome ] } ] }
+  BootstrapReading.{ [ Sized ] [] []                  ; the one bootstrap frame the pair launcher writes on
+                     [ read_standard_input:[ Result<Self TranslatorError> ] ] }  ;   standard input, which is then closed
+  FreshInstance.{ [ Sized ] [] []                     ; a run's identifier from the kernel's randomness:
+                  [ fresh:[ Result<Self TranslatorError> ] ] }  ;   sixteen bytes, thirty-two hexadecimal digits
+  Budgeting.{ [] [ Budget ] []                        ; a fresh budget for reading one request's text; the
+              [ budget.[ Budget ] ] }                 ;   codec's own Budget, where the text feature has the codec
+  PairReading.{ [ Sized ] [] []                       ; the launcher's arguments: the place's datom, the two
+                [ from_arguments:{ [ ⟦String⟧ ] [ Result<Self LaunchFailure> ] } ] }  ;   executables, the admission, the text limits
+  PairRunning.[ launch:{ [ Self ] [ Result<Infallible LaunchFailure> ] } ]  ; the pair started, each bootstrapped with the other; ends only in failure
+  IntegerArguments.[ integer!{ [ AsRef<str> ] [ Result<Integer LaunchFailure> ] } ]  ; the next argument as an integer, the name naming it when missing
+  TranslatorServing.[ serve:{ [ Self Borrow<TranslatorBootstrap> ]  ; both sockets of the bootstrap's place served; ends only
+                              [ Result<Infallible TranslatorError> ] } ] ]  ;   when the ordinary listener fails
 []                                                     ; associations

@@ -639,19 +639,19 @@ fn a_pairing_is_read_from_the_launchers_arguments() {
         .map(|argument| argument.to_string())
         .collect::<Vec<_>>()
     };
-    let pairing = Pairing::from_arguments(arguments(&[]).into_iter()).expect("pairing");
+    let pairing = Pairing::from_arguments(arguments(&[])).expect("pairing");
     assert_eq!(pairing.place.place_name.0, "counter");
     assert_eq!(pairing.place.runtime.0, "/run/counter");
     assert_eq!(pairing.nexus_executable.0, "/bin/counter-nexus");
     assert_eq!(pairing.translator_executable.0, "/bin/counter-translator");
     assert_eq!(pairing.admission.frame_capacity_bytes.0, 8_388_608);
     assert_eq!(pairing.text_limits.depth_limit, DepthLimit(64));
-    let extra = Pairing::from_arguments(arguments(&["more"]).into_iter())
-        .expect_err("an extra argument is refused");
+    let extra =
+        Pairing::from_arguments(arguments(&["more"])).expect_err("an extra argument is refused");
     assert_eq!(extra.to_string(), "unexpected launcher argument");
     let mut empty = arguments(&[]);
     empty[4] = "0".into();
-    let refused = Pairing::from_arguments(empty.into_iter()).expect_err("no capacity");
+    let refused = Pairing::from_arguments(empty).expect_err("no capacity");
     assert!(
         refused.to_string().starts_with("invalid admission: "),
         "{refused}"

@@ -55,16 +55,14 @@ mod server;
 mod translating;
 
 pub use bootstrap::BootstrapReading;
-#[cfg(feature = "text")]
-pub use budget::Budgeting;
 pub use budget::ValidTextBudget;
 pub use calling::{EmissionRestoring, NexusCalling};
 #[cfg(feature = "text")]
 pub use connection::{Connection, ConnectionServing};
 pub use error::TranslatorError;
 pub use generated::{
-    DepthLimit, EmissionAnswering, Endpoint, NexusExecutable, NexusFailure, NodeLimit, Pairing,
-    TextLimits, TranslatorBootstrap, TranslatorExecutable,
+    Budgeting, DepthLimit, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable,
+    NexusFailure, NodeLimit, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use instance::FreshInstance;
 pub use nexus_serving::{InstanceId, NexusBootstrap, Rejection};

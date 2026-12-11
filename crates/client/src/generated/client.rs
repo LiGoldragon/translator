@@ -63,6 +63,17 @@ pub enum ConfigurationRefusal {
     Invalid(ConfigurationFault),
 }
 #[rustfmt::skip]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "datom",
+    derive(datom_codec::Datomizable, datom_codec::Compositional)
+)]
+pub struct Printed {}
+#[rustfmt::skip]
 pub trait ConfigurationReading {
     fn read(&self) -> core::result::Result<ClientConfiguration, ConfigurationRefusal>;
+}
+#[rustfmt::skip]
+pub trait AnswerPrinting {
+    fn print_answers(&self) -> core::result::Result<Printed, crate::client::ClientError>;
 }

@@ -33,8 +33,8 @@ pub use configuration::{ConfigurationFile, ConfigurationLocating};
 #[cfg(feature = "datom")]
 pub use generated::ConfigurationReading;
 pub use generated::{
-    ClientConfiguration, ConfigurationFault, ConfigurationPath, ConfigurationRefusal, Reason,
-    TextLane,
+    ClientConfiguration, ConfigurationFault, ConfigurationPath, ConfigurationRefusal, Printed,
+    Reason, TextLane,
 };
 #[cfg(feature = "datom")]
 pub use invocation::{

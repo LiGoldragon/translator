@@ -1,5 +1,6 @@
 Library
-[ :shared_translator:[ PlaceName ] ]                   ; imports
+[ :shared_translator:[ PlaceName ]                     ; imports
+  :crate:client:[ ClientError ] ]
 [ TextLane.[ PublicText MetaText ]                     ; types
   ClientConfiguration.{ PlaceName }                    ; <configuration home>/nexus/<nexus-name>.datom
   ConfigurationPath.String
@@ -8,6 +9,8 @@ Library
   ConfigurationRefusal.[ Unlocated.Reason              ; no configuration home to look in
                          Missing.ConfigurationPath
                          Unreadable.ConfigurationFault
-                         Invalid.ConfigurationFault ] ]
-[ ConfigurationReading.[ read.[ Result<ClientConfiguration ConfigurationRefusal> ] ] ]  ; traits: the configuration a file holds, or why not
+                         Invalid.ConfigurationFault ]
+  Printed.{} ]                                         ; every answer printed, the translator having ended them
+[ ConfigurationReading.[ read.[ Result<ClientConfiguration ConfigurationRefusal> ] ]  ; traits: the configuration a file holds, or why not
+  AnswerPrinting.[ print_answers.[ Result<Printed ClientError> ] ] ]  ; the datom sent, each answer printed on a line of its own
 []                                                     ; associations

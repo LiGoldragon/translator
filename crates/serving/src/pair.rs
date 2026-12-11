@@ -28,26 +28,44 @@ use tokio::io::Interest;
 use tokio::io::unix::AsyncFd;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
 
-use crate::budget::{Budgeting, ValidTextBudget};
+use crate::budget::ValidTextBudget;
 use crate::generated::{
-    DepthLimit, NexusExecutable, NodeLimit, Pairing, TextLimits, TranslatorBootstrap,
-    TranslatorExecutable,
+    Budgeting, DepthLimit, FreshInstance, IntegerArguments, LaunchFailure, NexusExecutable,
+    NodeLimit, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
-use crate::instance::FreshInstance;
+pub use crate::generated::{PairReading, PairRunning};
 
+/// What goes wrong inside a launch, said in words once it reaches the
+/// launcher's caller as a [`LaunchFailure`].
 type Failure = Box<dyn std::error::Error>;
 
-pub trait PairReading: Sized {
-    /// Reads the launcher's whole argument list: `<Place> <nexus-executable>
-    /// <translator-executable> <frame-deadline-milliseconds>
-    /// <frame-capacity-bytes> <retry-delay-milliseconds> <text-node-limit>
-    /// <text-depth-limit>`, the place as its datom. The admission is checked
-    /// here; the text limits are the translator's to check.
-    fn from_arguments(arguments: impl Iterator<Item = String>) -> Result<Self, Failure>;
+impl From<Failure> for LaunchFailure {
+    fn from(failure: Failure) -> Self {
+        Self(failure.to_string())
+    }
 }
 
+impl std::fmt::Display for LaunchFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for LaunchFailure {}
+
+/// The launcher's whole argument list: `<Place> <nexus-executable>
+/// <translator-executable> <frame-deadline-milliseconds>
+/// <frame-capacity-bytes> <retry-delay-milliseconds> <text-node-limit>
+/// <text-depth-limit>`, the place as its datom. The admission is checked here;
+/// the text limits are the translator's to check.
 impl PairReading for Pairing {
-    fn from_arguments(mut arguments: impl Iterator<Item = String>) -> Result<Self, Failure> {
+    fn from_arguments(arguments: Vec<String>) -> Result<Self, LaunchFailure> {
+        Self::read(arguments.into_iter()).map_err(LaunchFailure::from)
+    }
+}
+
+impl Pairing {
+    fn read(mut arguments: impl Iterator<Item = String>) -> Result<Self, Failure> {
         let place_text = arguments.next().ok_or("PLACE")?;
         let nexus_executable = NexusExecutable(arguments.next().ok_or("NEXUS_EXECUTABLE")?);
         let translator_executable =
@@ -83,39 +101,38 @@ impl PairReading for Pairing {
     }
 }
 
-/// An argument list read one integer at a time.
-trait IntegerArguments {
-    /// The next argument as an integer; `name` names it when it is missing.
-    fn integer(&mut self, name: &str) -> Result<i64, Failure>;
-}
-
+/// An argument list is read one integer at a time; the name names the next
+/// argument when it is missing.
 impl<A: Iterator<Item = String>> IntegerArguments for A {
-    fn integer(&mut self, name: &str) -> Result<i64, Failure> {
-        self.next()
-            .ok_or_else(|| name.to_owned())?
+    fn integer<Name: AsRef<str>>(&mut self, name: Name) -> Result<i64, LaunchFailure> {
+        let name = name.as_ref();
+        let argument = self.next().ok_or_else(|| LaunchFailure(name.to_owned()))?;
+        argument
             .parse()
-            .map_err(Into::into)
+            .map_err(|error: std::num::ParseIntError| LaunchFailure(error.to_string()))
     }
 }
 
-pub trait PairRunning {
-    /// Prepares the place, starts the Nexus and the translator, and writes
-    /// each its bootstrap naming the other's process, so each pins the other:
-    /// the Nexus's [`NexusBootstrap`] with a fresh [`InstanceId`] for this
-    /// run, the translator's with the text limits it starts with.
-    /// It then waits: when either process ends, the other is stopped, and the
-    /// launch ends in an error naming the one that ended; when the launcher
-    /// is told to end, by SIGTERM or SIGINT, both are stopped, and the launch
-    /// ends in an error naming the signal. It never returns otherwise.
-    ///
-    /// SIGTERM and SIGINT are caught from before either child starts, so a
-    /// signal at any moment after is read; each child starts with neither
-    /// caught nor blocked, since exec resets a caught signal.
-    fn launch(self) -> Result<std::convert::Infallible, Failure>;
+/// The place is prepared, the Nexus and the translator started, and each
+/// written its bootstrap naming the other's process, so each pins the other:
+/// the Nexus's [`NexusBootstrap`] with a fresh [`InstanceId`] for this run,
+/// the translator's with the text limits it starts with. The launch then
+/// waits: when either process ends, the other is stopped, and the launch ends
+/// in a failure naming the one that ended; when the launcher is told to end,
+/// by SIGTERM or SIGINT, both are stopped, and the launch ends in a failure
+/// naming the signal. It never returns otherwise.
+///
+/// SIGTERM and SIGINT are caught from before either child starts, so a
+/// signal at any moment after is read; each child starts with neither caught
+/// nor blocked, since exec resets a caught signal.
+impl PairRunning for Pairing {
+    fn launch(pairing: Self) -> Result<std::convert::Infallible, LaunchFailure> {
+        pairing.run().map_err(LaunchFailure::from)
+    }
 }
 
-impl PairRunning for Pairing {
-    fn launch(self) -> Result<std::convert::Infallible, Failure> {
+impl Pairing {
+    fn run(self) -> Result<std::convert::Infallible, Failure> {
         let place = &self.place;
         validate_place_name(&place.place_name.0)?;
         place.prepare_for_start()?;

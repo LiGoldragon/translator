@@ -22,7 +22,7 @@ const LAUNCHER: &str = "TRANSLATOR_PAIR_LAUNCHER";
 fn main() -> ExitCode {
     if std::env::var_os(LAUNCHER).is_some() {
         let launched =
-            Pairing::from_arguments(std::env::args().skip(1)).and_then(|pairing| pairing.launch());
+            Pairing::from_arguments(std::env::args().skip(1).collect()).and_then(Pairing::launch);
         let Err(error) = launched;
         eprintln!("{error}");
         return ExitCode::FAILURE;

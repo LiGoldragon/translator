@@ -1,5 +1,7 @@
 //! How much text one request may be read into.
 
+#[cfg(feature = "text")]
+use crate::generated::Budgeting;
 use crate::generated::TextLimits;
 
 /// A text budget as a translator reads within it: the most nodes a request's
@@ -35,15 +37,12 @@ impl TryFrom<&TextLimits> for ValidTextBudget {
     }
 }
 
-/// A budget one decoding spends.
-#[cfg(feature = "text")]
-pub trait Budgeting {
-    /// A fresh budget for reading one request's text.
-    fn budget(&self) -> datom_codec::Budget;
-}
-
+/// A fresh budget for reading one request's text: the codec's own, which the
+/// text feature brings.
 #[cfg(feature = "text")]
 impl Budgeting for ValidTextBudget {
+    type Budget = datom_codec::Budget;
+
     fn budget(&self) -> datom_codec::Budget {
         datom_codec::Budget {
             remaining: i64::try_from(self.nodes).expect("a valid node limit fits i64"),
