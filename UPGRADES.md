@@ -1,5 +1,20 @@
 # Upgrades
 
+## translator 0.13.0 and translator-contract 0.4.0 — on signal 16.0.0
+
+Both crates take signal 16.0.0 (f8483cd), whose `DIGEST` is generated, and
+nothing else changes: no source, no generated file. Signal's major moves, so
+a graph that holds these crates holds signal 16.0.0.
+
+`translator::DIGEST` composes `signal::DIGEST`, so it moves with it, from
+2646260264842738759 to 6618725831781828789. `translator::identity`,
+`placement` and `unix`, and `translator_contract::DIGEST`, import nothing
+from Signal and keep their values. No greeting changes: these are
+Libraries, and no contract greets with them yet.
+
+To upgrade: repin these crates together with signal 16.0.0, and with nexus
+and translator-serving and translator-client, which follow.
+
 ## translator-serving 0.11.0 and translator-client 0.8.0 — on the nexus that exports DIGEST
 
 translator-serving takes nexus-exchange 0.10.0, nexus-querying 0.10.0 and
