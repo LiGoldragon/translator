@@ -1,14 +1,18 @@
 use std::io::Cursor;
-use translator::{FrameCapacity, FrameReading, FrameWriting, Framable};
+use translator::{Framable, FrameCapacity, FrameReading, FrameWriting};
 
 #[test]
 fn typed_frame_roundtrip() {
     let body = b"hello".to_vec();
     let frame_body = translator::FrameBody::from(body.clone());
     let mut bytes = Vec::new();
-    bytes.write_frame(&frame_body, FrameCapacity::default()).unwrap();
+    bytes
+        .write_frame(&frame_body, FrameCapacity::default())
+        .unwrap();
     assert_eq!(&bytes[..4], &[0, 0, 0, 5]);
-    let read = Cursor::new(bytes).read_frame(FrameCapacity::default()).unwrap();
+    let read = Cursor::new(bytes)
+        .read_frame(FrameCapacity::default())
+        .unwrap();
     assert_eq!(Vec::<u8>::from(read), body);
 }
 
@@ -16,7 +20,10 @@ fn typed_frame_roundtrip() {
 fn oversized_frame_is_refused() {
     let body = translator::FrameBody::from(vec![0; 4]);
     let result = body.framed(FrameCapacity::from(3));
-    assert!(matches!(result, Err(translator::FrameError::BodyTooLarge { .. })));
+    assert!(matches!(
+        result,
+        Err(translator::FrameError::BodyTooLarge { .. })
+    ));
 }
 
 #[test]
