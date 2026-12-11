@@ -1,10 +1,14 @@
 //! The bodies a translator writes.
 
+#[cfg(feature = "text")]
 use datom_codec::{Composing, Datomizable};
 use nexus_exchange::Named;
+#[cfg(feature = "text")]
 use shared_translator::Caller;
 
+#[cfg(feature = "text")]
 use crate::calling::NexusCalling;
+#[cfg(feature = "text")]
 use crate::generated::NexusFailure;
 
 /// A translator: the process that speaks text for the Nexus `Component`. It
@@ -18,6 +22,7 @@ pub trait Translator: Send + Sync + 'static {
 /// The ordinary text lane: the Nexus's public contract, and the call that
 /// carries a query of it to the Nexus with its Caller. Every answer of the
 /// call's exchange is written back as it comes, until the Nexus ends it.
+#[cfg(feature = "text")]
 pub trait PublicTranslating: Translator {
     /// The public contract's query, read from a CLI's text.
     type PublicInput: Composing;
@@ -38,6 +43,7 @@ pub trait PublicTranslating: Translator {
 /// The meta text lane: the Nexus's meta contract, every query of it carried
 /// to the Nexus whole, and every answer of its exchange written back as it
 /// comes, until the Nexus ends it.
+#[cfg(feature = "text")]
 pub trait MetaTranslating: Translator {
     /// The meta contract's query, read from the meta CLI's text.
     type MetaInput: Composing;

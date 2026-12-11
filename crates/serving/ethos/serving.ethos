@@ -1,9 +1,9 @@
 Library
-[ shared_translator:[ Place ]             ; imports
-  nexus_exchange:[ Admission ]
-  signal:[ Signalizable ]
-  crate:translating:[ Translator ]
-  crate:calling:[ EmissionRestoring ] ]
+[ :shared_translator:[ Place ]            ; imports
+  :nexus_exchange:[ Admission ]
+  :signal:[ Signalizable ]
+  :crate:translating:[ Translator ]
+  :crate:calling:[ EmissionRestoring ] ]
 [ Endpoint.[ Public Meta ]                             ; types
   NexusFailure.String
   NodeLimit.Integer

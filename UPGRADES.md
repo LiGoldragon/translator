@@ -1,5 +1,31 @@
 # Upgrades
 
+## translator 0.9.0, translator-client 0.6.0 and translator-serving 0.8.0 — one codec for the whole train
+
+The translator crates take the datom-codec, protos and signal every crate
+of the train takes: signal 13.0.0, datom-codec 0.40.0 (740e59ca) and protos
+0.37.0 (e1d7e966), with the nexus crates of the same change (nexus 0.14.0,
+nexus-exchange and nexus-querying 0.8.0, nexus-serving 0.9.0). Before, the
+text lanes held datom-codec 0.33.1 while signal 12.0.0 held 0.35.0, so a
+contract holding a signal kind, as `signal::Frame`, could not be served as
+text. The graph now holds one of each.
+
+- The generated files are regenerated with ethos-zero 36.0.0 (e6081fcc); crate
+  imports in the Ethos take the leading colon (`:shared_translator:[ … ]`).
+- The derive is `datom_codec::Compositional`; the trait `Composing` stays.
+- translator-serving builds without `text`, as its manifest says: its kinds,
+  errors, calls and `Translator` stand alone, and the text lanes, the pair
+  launcher and the server (`PublicTranslating`, `MetaTranslating`,
+  `Budgeting`, `Connection`, `ConnectionServing`, `PairReading`,
+  `PairRunning`, `TranslatorServing`) are under `text`. Nothing changes
+  with `text` on.
+- The root crate is rustfmt-clean, and the gate's `fmt` check keeps it so.
+
+To upgrade: take this signal, nexus and translator together, with the same
+datom-codec and protos, match `HandshakeReceipt::ContractMismatch` where you
+matched the old refusal, derive `Compositional`, and give your own Ethos
+crate imports the leading colon.
+
 ## translator-client 0.5.1 and translator-serving 0.7.1 — two traits declared in Ethos
 
 Every trait a Nexus uses is declared in Ethos (vision:long-nexus:0).

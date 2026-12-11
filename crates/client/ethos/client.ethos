@@ -1,5 +1,5 @@
 Library
-[ shared_translator:[ PlaceName ] ]                    ; imports
+[ :shared_translator:[ PlaceName ] ]                   ; imports
 [ TextLane.[ PublicText MetaText ]                     ; types
   ClientConfiguration.{ PlaceName }                    ; <configuration home>/nexus/<nexus-name>.datom
   ConfigurationPath.String

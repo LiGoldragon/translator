@@ -41,19 +41,25 @@
 mod bootstrap;
 mod budget;
 mod calling;
+#[cfg(feature = "text")]
 mod connection;
 mod error;
 #[rustfmt::skip]
 #[path = "generated/serving.rs"]
 mod generated;
 mod instance;
+#[cfg(feature = "text")]
 mod pair;
+#[cfg(feature = "text")]
 mod server;
 mod translating;
 
 pub use bootstrap::BootstrapReading;
-pub use budget::{Budgeting, ValidTextBudget};
+#[cfg(feature = "text")]
+pub use budget::Budgeting;
+pub use budget::ValidTextBudget;
 pub use calling::{EmissionRestoring, NexusCalling};
+#[cfg(feature = "text")]
 pub use connection::{Connection, ConnectionServing};
 pub use error::TranslatorError;
 pub use generated::{
@@ -62,6 +68,10 @@ pub use generated::{
 };
 pub use instance::FreshInstance;
 pub use nexus_serving::{InstanceId, NexusBootstrap, Rejection};
+#[cfg(feature = "text")]
 pub use pair::{PairReading, PairRunning};
+#[cfg(feature = "text")]
 pub use server::TranslatorServing;
-pub use translating::{MetaTranslating, PublicTranslating, Translator};
+pub use translating::Translator;
+#[cfg(feature = "text")]
+pub use translating::{MetaTranslating, PublicTranslating};

@@ -34,7 +34,7 @@ macro_rules! text_value {
             rkyv::Serialize,
             rkyv::Deserialize,
             datom_codec::Datomizable,
-            datom_codec::Composing,
+            datom_codec::Compositional,
             Clone,
             Debug,
             PartialEq,
