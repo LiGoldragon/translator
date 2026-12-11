@@ -4,7 +4,7 @@ use nexus_exchange::ExchangeError;
 use nexus_exchange::lane::TransportError;
 use shared_translator::FrameError;
 
-use crate::generated::NexusFailure;
+use crate::generated::{LaunchFailure, NexusFailure};
 
 /// What goes wrong serving one connection. A failure answered to a client is
 /// this error's text.
@@ -50,3 +50,19 @@ impl From<NexusFailure> for TranslatorError {
         Self::Signal(failure.0)
     }
 }
+
+/// A pair launch's failure is its cause in words: the cause's own error is
+/// not kept, so it cannot be downcast, and `source` is `None`.
+impl From<Box<dyn std::error::Error>> for LaunchFailure {
+    fn from(failure: Box<dyn std::error::Error>) -> Self {
+        Self(failure.to_string())
+    }
+}
+
+impl std::fmt::Display for LaunchFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for LaunchFailure {}

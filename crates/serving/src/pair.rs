@@ -39,20 +39,6 @@ pub use crate::generated::{PairReading, PairRunning};
 /// launcher's caller as a [`LaunchFailure`].
 type Failure = Box<dyn std::error::Error>;
 
-impl From<Failure> for LaunchFailure {
-    fn from(failure: Failure) -> Self {
-        Self(failure.to_string())
-    }
-}
-
-impl std::fmt::Display for LaunchFailure {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for LaunchFailure {}
-
 /// The launcher's whole argument list: `<Place> <nexus-executable>
 /// <translator-executable> <frame-deadline-milliseconds>
 /// <frame-capacity-bytes> <retry-delay-milliseconds> <text-node-limit>
