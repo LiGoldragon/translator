@@ -29,10 +29,7 @@ pub enum TranslatorError {
 
 impl std::fmt::Display for TranslatorError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::LaneUnavailable => formatter.write_str("lane is unavailable on this endpoint"),
-            other => write!(formatter, "{other:?}"),
-        }
+        write!(formatter, "{self:?}")
     }
 }
 

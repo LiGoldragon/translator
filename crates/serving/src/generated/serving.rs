@@ -59,3 +59,9 @@ pub struct Pairing {
     pub admission: nexus_exchange::Admission,
     pub text_limits: TextLimits,
 }
+#[rustfmt::skip]
+pub trait EmissionAnswering: crate::translating::Translator {
+    type Emission: crate::calling::EmissionRestoring;
+    type Outcome: signal::Signalizable;
+    fn emitted(&self, input: Self::Emission) -> Self::Outcome;
+}

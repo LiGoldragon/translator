@@ -13,6 +13,8 @@ use std::path::PathBuf;
 
 use nexus_exchange::Named;
 
+#[cfg(feature = "datom")]
+use crate::generated::ConfigurationReading;
 use crate::generated::{ConfigurationRefusal, Reason};
 
 /// The file a CLI's configuration is read from.
@@ -72,14 +74,9 @@ impl ConfigurationLocating for ConfigurationFile {
     }
 }
 
-#[cfg(feature = "datom")]
-pub trait ConfigurationReading {
-    /// The configuration the file holds: a file that is missing, cannot be
-    /// read, or holds no `ClientConfiguration` naming a valid place is
-    /// refused, naming the file.
-    fn read(&self) -> Result<crate::generated::ClientConfiguration, ConfigurationRefusal>;
-}
-
+/// The configuration the file holds: a file that is missing, cannot be read,
+/// or holds no `ClientConfiguration` naming a valid place is refused, naming
+/// the file.
 #[cfg(feature = "datom")]
 impl ConfigurationReading for ConfigurationFile {
     fn read(&self) -> Result<crate::generated::ClientConfiguration, ConfigurationRefusal> {

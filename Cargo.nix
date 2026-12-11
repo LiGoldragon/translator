@@ -963,13 +963,13 @@ rec {
       };
       "nexus" = rec {
         crateName = "nexus";
-        version = "0.13.0";
+        version = "0.13.1";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
-          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
+          rev = "da6f0181d6ce33772a1fa8b3c472087eb1bb971f";
+          sha256 = "0f7pj43ndkxnc94gajgghaql2i2nh4z3f33pirvzklnmcs43yvzk";
         };
         dependencies = [
           {
@@ -1019,13 +1019,13 @@ rec {
       };
       "nexus-exchange" = rec {
         crateName = "nexus-exchange";
-        version = "0.7.0";
+        version = "0.7.1";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
-          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
+          rev = "da6f0181d6ce33772a1fa8b3c472087eb1bb971f";
+          sha256 = "0f7pj43ndkxnc94gajgghaql2i2nh4z3f33pirvzklnmcs43yvzk";
         };
         libName = "nexus_exchange";
         dependencies = [
@@ -1065,13 +1065,13 @@ rec {
       };
       "nexus-querying" = rec {
         crateName = "nexus-querying";
-        version = "0.7.0";
+        version = "0.7.1";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
-          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
+          rev = "da6f0181d6ce33772a1fa8b3c472087eb1bb971f";
+          sha256 = "0f7pj43ndkxnc94gajgghaql2i2nh4z3f33pirvzklnmcs43yvzk";
         };
         libName = "nexus_querying";
         dependencies = [
@@ -1095,13 +1095,13 @@ rec {
       };
       "nexus-serving" = rec {
         crateName = "nexus-serving";
-        version = "0.8.0";
+        version = "0.8.1";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
-          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
+          rev = "da6f0181d6ce33772a1fa8b3c472087eb1bb971f";
+          sha256 = "0f7pj43ndkxnc94gajgghaql2i2nh4z3f33pirvzklnmcs43yvzk";
         };
         libName = "nexus_serving";
         dependencies = [
@@ -2250,7 +2250,7 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.5.0";
+        version = "0.5.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
@@ -2296,7 +2296,7 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.7.0";
+        version = "0.7.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";

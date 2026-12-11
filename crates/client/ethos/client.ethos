@@ -9,5 +9,5 @@ Library
                          Missing.ConfigurationPath
                          Unreadable.ConfigurationFault
                          Invalid.ConfigurationFault ] ]
-[]                                                     ; traits
+[ ConfigurationReading.[ read.[ Result<ClientConfiguration ConfigurationRefusal> ] ] ]  ; traits: the configuration a file holds, or why not
 []                                                     ; associations

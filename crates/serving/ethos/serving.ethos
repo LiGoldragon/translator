@@ -1,6 +1,9 @@
 Library
 [ shared_translator:[ Place ]             ; imports
-  nexus_exchange:[ Admission ] ]
+  nexus_exchange:[ Admission ]
+  signal:[ Signalizable ]
+  crate:translating:[ Translator ]
+  crate:calling:[ EmissionRestoring ] ]
 [ Endpoint.[ Public Meta ]                             ; types
   NexusFailure.String
   NodeLimit.Integer
@@ -10,5 +13,9 @@ Library
   NexusExecutable.String
   TranslatorExecutable.String
   Pairing.{ Place NexusExecutable TranslatorExecutable Admission TextLimits } ]
-[]                                                     ; traits
+[ EmissionAnswering.{ [ Translator ]                  ; traits: the emission lane, what the translator
+                      [ Emission<EmissionRestoring>    ;   does in the world when its Nexus asks
+                        Outcome<Signalizable> ]
+                      []
+                      [ emitted.{ [ Emission ] [ Outcome ] } ] } ]
 []                                                     ; associations

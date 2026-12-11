@@ -57,11 +57,11 @@ pub use calling::{EmissionRestoring, NexusCalling};
 pub use connection::{Connection, ConnectionServing};
 pub use error::TranslatorError;
 pub use generated::{
-    DepthLimit, Endpoint, NexusExecutable, NexusFailure, NodeLimit, Pairing, TextLimits,
-    TranslatorBootstrap, TranslatorExecutable,
+    DepthLimit, EmissionAnswering, Endpoint, NexusExecutable, NexusFailure, NodeLimit, Pairing,
+    TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use instance::FreshInstance;
 pub use nexus_serving::{InstanceId, NexusBootstrap, Rejection};
 pub use pair::{PairReading, PairRunning};
 pub use server::TranslatorServing;
-pub use translating::{EmissionAnswering, MetaTranslating, PublicTranslating, Translator};
+pub use translating::{MetaTranslating, PublicTranslating, Translator};

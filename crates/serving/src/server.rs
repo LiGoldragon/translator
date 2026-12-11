@@ -10,8 +10,9 @@ use shared_translator::placement::Place;
 use crate::budget::ValidTextBudget;
 use crate::connection::{Connection, ConnectionServing};
 use crate::error::TranslatorError;
+use crate::generated::EmissionAnswering;
 use crate::generated::{Endpoint, TranslatorBootstrap};
-use crate::translating::{EmissionAnswering, MetaTranslating, PublicTranslating, Translator};
+use crate::translating::{MetaTranslating, PublicTranslating, Translator};
 
 pub trait TranslatorServing {
     /// Binds both translator sockets of the place the bootstrap names and

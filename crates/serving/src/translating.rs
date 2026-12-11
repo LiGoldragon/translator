@@ -3,9 +3,8 @@
 use datom_codec::{Composing, Datomizable};
 use nexus_exchange::Named;
 use shared_translator::Caller;
-use signal::Signalizable;
 
-use crate::calling::{EmissionRestoring, NexusCalling};
+use crate::calling::NexusCalling;
 use crate::generated::NexusFailure;
 
 /// A translator: the process that speaks text for the Nexus `Component`. It
@@ -54,17 +53,4 @@ pub trait MetaTranslating: Translator {
 
     /// The answer a response carries, or the failure the Nexus answered with.
     fn meta_answered(response: Self::MetaResponse) -> Result<Self::MetaOutput, NexusFailure>;
-}
-
-/// The emission lane: what the translator does in the world when its Nexus
-/// asks.
-pub trait EmissionAnswering: Translator {
-    /// The emission, as the Nexus sends it, carrying every value its call is
-    /// made with.
-    type Emission: EmissionRestoring;
-    /// The outcome of what the translator observed, sent back.
-    type Outcome: Signalizable;
-
-    /// Does what the emission asks.
-    fn emitted(&self, emission: Self::Emission) -> Self::Outcome;
 }

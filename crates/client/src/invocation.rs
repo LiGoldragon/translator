@@ -7,7 +7,8 @@ use nexus_exchange::Named;
 use shared_translator::placement::PlaceResolutionError;
 
 use crate::client::{ClientError, TextClient, TextRequesting, TranslatorPlacing};
-use crate::configuration::{ConfigurationFile, ConfigurationLocating, ConfigurationReading};
+use crate::configuration::{ConfigurationFile, ConfigurationLocating};
+use crate::generated::ConfigurationReading;
 use crate::generated::{ConfigurationRefusal, TextLane};
 
 /// The text lane a CLI speaks on, and the one datom it sends.

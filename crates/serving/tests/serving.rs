@@ -580,20 +580,14 @@ fn each_socket_carries_only_its_own_lanes() {
         Lane::MetaText,
         b"Count.4",
     ));
-    assert_eq!(
-        refusal(&meta_on_public),
-        "lane is unavailable on this endpoint"
-    );
+    assert_eq!(refusal(&meta_on_public), "LaneUnavailable");
     let public_on_meta = only(served(
         Path::new("/nonexistent"),
         Endpoint::Meta,
         Lane::PublicText,
         b"Count.4",
     ));
-    assert_eq!(
-        refusal(&public_on_meta),
-        "lane is unavailable on this endpoint"
-    );
+    assert_eq!(refusal(&public_on_meta), "LaneUnavailable");
 }
 
 #[test]

@@ -16,8 +16,9 @@ use signal::{ByteViewable, FrameCapacity, Signalizable};
 use crate::budget::{Budgeting, ValidTextBudget};
 use crate::calling::{EmissionRestoring, NexusCalling};
 use crate::error::TranslatorError;
+use crate::generated::EmissionAnswering;
 use crate::generated::{Endpoint, NexusFailure};
-use crate::translating::{EmissionAnswering, MetaTranslating, PublicTranslating};
+use crate::translating::{MetaTranslating, PublicTranslating};
 
 /// One connection to one of a translator's sockets, and what it is served
 /// under.

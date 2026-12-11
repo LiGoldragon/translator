@@ -44,3 +44,7 @@ pub enum ConfigurationRefusal {
     Unreadable(ConfigurationFault),
     Invalid(ConfigurationFault),
 }
+#[rustfmt::skip]
+pub trait ConfigurationReading {
+    fn read(&self) -> core::result::Result<ClientConfiguration, ConfigurationRefusal>;
+}

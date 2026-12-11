@@ -29,9 +29,9 @@ mod generated;
 mod invocation;
 
 pub use client::{ClientError, TextClient, TextRequesting, TranslatorPlacing};
-#[cfg(feature = "datom")]
-pub use configuration::ConfigurationReading;
 pub use configuration::{ConfigurationFile, ConfigurationLocating};
+#[cfg(feature = "datom")]
+pub use generated::ConfigurationReading;
 pub use generated::{
     ClientConfiguration, ConfigurationFault, ConfigurationPath, ConfigurationRefusal, Reason,
     TextLane,
