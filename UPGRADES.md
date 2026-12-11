@@ -1,5 +1,16 @@
 # Upgrades
 
+## translator-client 0.6.1 — its tests build without datom
+
+The client's tests are two files. tests/client.rs holds the text lane and
+where a configuration lies, and builds with the crate's default features;
+tests/invocation.rs holds the configuration read and the invocation, which
+read datom, and builds with `datom` alone. What both share is
+tests/common/mod.rs. The `client-without-datom` check builds and runs the
+crate's tests without `datom`. The library is unchanged.
+
+To upgrade: nothing.
+
 ## translator 0.10.0 — the place file and nexus-configure, folded in from pko0-90d453
 
 The place file and `nexus-configure` come from the branch pko0-90d453 (translator

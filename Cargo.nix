@@ -2136,7 +2136,7 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.6.0";
+        version = "0.6.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
