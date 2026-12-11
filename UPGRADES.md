@@ -1,5 +1,15 @@
 # Upgrades
 
+## translator-serving 0.9.5 — the failure test accepts peer closure
+
+After a Nexus answers with a typed failure, the translator closes that call
+and sends the client one `Failed` frame. The simulated Nexus used to panic
+if this close beat its write of `End(Completed)`. It now accepts a broken
+pipe on that final write after a failure. The failure response itself must
+still be written, and the test still checks the client's exact failure.
+
+To upgrade: nothing. Serving code, wire frames and stored data are unchanged.
+
 ## translator-serving 0.9.4 — its documentation builds without `text`
 
 The crate's documentation linked four traits that exist only under `text`

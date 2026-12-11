@@ -6,6 +6,7 @@
 
 #![cfg(feature = "text")]
 
+use std::io::ErrorKind;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -16,8 +17,8 @@ use nexus_serving::{OwnedListener, SocketBinding};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, ProcessId};
 use signal::{
-    ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameReading,
-    FrameWriting, Restorable, Signal, Signalizable,
+    ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameError,
+    FrameReading, FrameWriting, Restorable, Signal, Signalizable,
 };
 use translator_serving::{
     Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, FreshInstance,
@@ -306,23 +307,27 @@ fn nexus_at(
             ProcessId(i64::from(std::process::id()))
         );
         let deliver = |stream: &mut UnixStream, delivery: Delivery<Response>| {
-            stream
-                .write_frame(&delivery.signalize().expect("delivery"), capacity)
-                .expect("delivery frame");
+            stream.write_frame(&delivery.signalize().expect("delivery"), capacity)
         };
         let (responses, ending) = match answering {
             Answering::Ended(responses) => (responses, Some(None)),
             Answering::Closed(responses) => (responses, None),
             Answering::Held(responses, release) => (responses, Some(Some(release))),
         };
+        let failed = matches!(responses.last(), Some(Response::Failed(_)));
         for response in responses {
-            deliver(&mut stream, Delivery::Answer(response));
+            deliver(&mut stream, Delivery::Answer(response)).expect("answer frame");
         }
         if let Some(release) = ending {
             if let Some(release) = release {
                 release.recv().expect("released");
             }
-            deliver(&mut stream, Delivery::End(Conclusion::Completed));
+            // A typed failure ends the translator's call. Its close can reach
+            // this socket before the Nexus writes the exchange's final frame.
+            match deliver(&mut stream, Delivery::End(Conclusion::Completed)) {
+                Err(FrameError::Io(error)) if failed && error.kind() == ErrorKind::BrokenPipe => {}
+                result => result.expect("end frame"),
+            }
         }
     })
 }
