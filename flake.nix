@@ -56,6 +56,8 @@
             contract-without-features = check "translator-contract" [ "default" ];
             # translator-serving holds its kinds, errors and calls without `text`.
             serving-without-text = check "translator-serving" [ "default" ];
+            # translator-client's lane tests build and run without `datom`.
+            client-without-datom = check "translator-client" [ "default" ];
             identity-generated = generated "identity" ./identity.ethos ./generated/identity.rs;
             placement-generated = generated "placement" ./placement.ethos ./generated/placement.rs;
             unix-generated = generated "unix" ./unix.ethos ./generated/unix.rs;

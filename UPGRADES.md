@@ -1,5 +1,15 @@
 # Upgrades
 
+## translator-client 0.7.1 — translator main joins d827: its tests build without datom
+
+Translator main is merged into d827, so the line carries main's ds8c (client
+0.6.1): the client's tests are split, so that those reading datom build with
+`datom` alone, and the `client-without-datom` check builds and runs them
+without it. Its library is 0.7.0's, unchanged.
+
+To upgrade: nothing. Every published hash of d827 is kept, so a consumer
+pinned at c0bc2a8, 834a40c or nexus 2cfaf66 stays valid.
+
 ## translator-contract 0.2.0 and translator-serving 0.9.3 — a process call carries its standard input
 
 `ProcessCall` is `{ Program Arguments StandardInput Bounds }`, and
@@ -139,6 +149,17 @@ by ethos-zero 36.0.0 (e6081fcc), as every trait a Nexus uses is
 To upgrade: a caller writing `place.prepare_for_start()?;` changes nothing;
 one matching `Ok(())` matches `Ok(Prepared {})`. An implementation of
 `Preparable` returns `Ok(Prepared {})`.
+
+## translator-client 0.6.1 — its tests build without datom
+
+The client's tests are two files. tests/client.rs holds the text lane and
+where a configuration lies, and builds with the crate's default features;
+tests/invocation.rs holds the configuration read and the invocation, which
+read datom, and builds with `datom` alone. What both share is
+tests/common/mod.rs. The `client-without-datom` check builds and runs the
+crate's tests without `datom`. The library is unchanged.
+
+To upgrade: nothing.
 
 ## translator 0.10.0 — the place file and nexus-configure, folded in from pko0-90d453
 
