@@ -227,7 +227,9 @@ pub mod placement {
         Some(nexus.parent()?.to_owned())
     }
 
-    /// Start-only filesystem preparation for one Nexus place.
+    /// Start-only filesystem preparation for one Nexus place: legacy state is
+    /// moved when it is the sole store, then the new runtime and state
+    /// directories are made. Resolution itself remains pure.
     ///
     /// A standard place (state at `<root>/nexus/<name>`) is migration capable:
     /// on Unix its preparation takes an exclusive per-destination lock and works
@@ -238,16 +240,10 @@ pub mod placement {
     /// name. Neither plan owns the place for its lifetime or guards against
     /// other writers, and an alias the process cannot observe is outside the
     /// guarantee.
-    pub trait Preparable {
-        /// Move legacy state when it is the sole store, then create the new
-        /// runtime and state directories. Resolution itself remains pure.
-        fn prepare_for_start(&self) -> Result<(), PlacePreparationError>;
-    }
-
     impl Preparable for Place {
-        fn prepare_for_start(&self) -> Result<(), PlacePreparationError> {
+        fn prepare_for_start(&self) -> Result<Prepared, PlacePreparationError> {
             match self.with_prepared_place(|_| Ok::<(), std::convert::Infallible>(())) {
-                Ok(()) => Ok(()),
+                Ok(()) => Ok(Prepared {}),
                 Err(Held::Preparation(error)) => Err(error),
                 Err(Held::Operation(never)) => match never {},
             }
@@ -443,7 +439,9 @@ pub use identity::{
     Caller, GroupId, PeerBinding, PeerId, PeerIdentity, Principal, ProcessId, UserId,
 };
 
-pub use placement::{Place, PlaceName, PlacePreparationError, Preparable, Runtime, State};
+pub use placement::{
+    Place, PlaceName, PlacePreparationError, Preparable, Prepared, Runtime, State,
+};
 
 #[cfg(feature = "unix")]
 pub mod unix;

@@ -1,0 +1,8 @@
+Library
+[ :std:time:[ Duration ]                              ; imports
+  :core:primitive:[ usize ] ]
+[]                                                    ; types
+[ AdmissionAccess.[ deadline.[ Duration ]             ; traits: what a bootstrap admission allows
+                    frame_capacity.[ usize ]
+                    retry_delay.[ Duration ] ] ]
+[]                                                    ; associations

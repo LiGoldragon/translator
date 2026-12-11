@@ -1,5 +1,24 @@
 # Upgrades
 
+## translator 0.11.0 — Preparable and AdmissionAccess declared in Ethos
+
+The root crate's two hand-written traits are declared in Ethos and generated
+by ethos-zero 36.0.0 (e6081fcc), as every trait a Nexus uses is
+(vision:long-nexus:0).
+
+- `Preparable` (placement.ethos): `prepare_for_start` returns
+  `Result<Prepared, PlacePreparationError>`. Ethos has no unit inside a
+  `Result`, so `Prepared` is a declared empty struct, exported beside
+  `Preparable` (`translator::Prepared`).
+- `AdmissionAccess` (unix.ethos, the crate's first for the `unix` feature,
+  generated into generated/unix.rs): its signature is unchanged and its path
+  stays `translator::unix::AdmissionAccess`. The `unix-generated` check proves
+  the committed generation.
+
+To upgrade: a caller writing `place.prepare_for_start()?;` changes nothing;
+one matching `Ok(())` matches `Ok(Prepared {})`. An implementation of
+`Preparable` returns `Ok(Prepared {})`.
+
 ## translator 0.10.0 — the place file and nexus-configure, folded in from pko0-90d453
 
 The place file and `nexus-configure` come from the branch pko0-90d453 (translator

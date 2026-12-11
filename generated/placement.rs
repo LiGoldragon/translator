@@ -118,3 +118,16 @@ pub enum Configured {
     Compiled(SignalFile),
     Refused(PlaceFileRefusal),
 }
+#[rustfmt::skip]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "datom",
+    derive(datom_codec::Datomizable, datom_codec::Compositional)
+)]
+pub struct Prepared {}
+#[rustfmt::skip]
+pub trait Preparable {
+    fn prepare_for_start(
+        &self,
+    ) -> core::result::Result<Prepared, crate::placement::PlacePreparationError>;
+}
