@@ -77,6 +77,8 @@
             doc-translator-client = doc "translator-client" [ "default" "datom" ] [ "-D" "warnings" ];
             doc-translator-contract = doc "translator-contract" [ "default" "datom" "process" ] [ "-D" "warnings" ];
             doc-translator-serving = doc "translator-serving" [ "default" "datom" "text" ] [ "-D" "warnings" ];
+            # translator-serving's documentation links nothing `text` alone holds.
+            doc-serving-without-text = doc "translator-serving" [ "default" ] [ "-D" "warnings" ];
             # A place file made by mkPlaceFile, the tool run over a datom.
             place-file = self.lib.${pkgs.stdenv.hostPlatform.system}.mkPlaceFile {
               placeName = "main";

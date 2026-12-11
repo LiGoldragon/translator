@@ -28,16 +28,22 @@
 //!
 //! The lanes, the traits and the pair launcher read and write text, so they
 //! are compiled in only under the `text` feature, which a translator turns on.
+//! What a translator writes is told under that feature alone, where what it
+//! names exists.
+#![cfg_attr(
+    feature = "text",
+    doc = "
+What a translator writes is its own bodies: [`Translator`] names its
+Nexus, [`PublicTranslating`] and [`MetaTranslating`] its two contracts and
+the calls carrying them, and [`EmissionAnswering`] what it does for an
+emission. A translator whose Nexus's contracts bear the traits of
+`translator-contract` writes the first alone: it names its Nexus, then its
+two calls and its emission ([`Translating`]), the serving implements the
+other three for it, and its `main` is one call ([`TranslatorRunning`])."
+)]
 //!
-//! What a translator writes is its own bodies: [`Translator`] names its
-//! Nexus, [`PublicTranslating`] and [`MetaTranslating`] its two contracts and
-//! the calls carrying them, and [`EmissionAnswering`] what it does for an
-//! emission. A translator whose Nexus's contracts bear the traits of
-//! `translator-contract` writes the first alone: it names its Nexus, then its
-//! two calls and its emission ([`Translating`]), the serving implements the
-//! other three for it, and its `main` is one call ([`TranslatorRunning`]). The
-//! kinds and the traits declared in `ethos/serving.ethos` are generated into
-//! `src/generated/serving.rs` by ethos-zero; the flake's check refuses a
+//! The kinds and the traits declared in `ethos/serving.ethos` are generated
+//! into `src/generated/serving.rs` by ethos-zero; the flake's check refuses a
 //! committed generation that differs from what the source generates.
 
 #![forbid(unsafe_code)]

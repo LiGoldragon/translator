@@ -1,5 +1,17 @@
 # Upgrades
 
+## translator-serving 0.9.4 — its documentation builds without `text`
+
+The crate's documentation linked four traits that exist only under `text`
+(`Translating`, `MetaTranslating`, `PublicTranslating` and
+`TranslatorRunning`), so `cargo doc` without `text` warned of four
+unresolved links, and failed under `-D warnings`. The paragraph that names
+them now joins the documentation under `text` alone, where they exist. The
+new `doc-serving-without-text` check proves the documentation without
+`text`, as `doc-translator-serving` does with it. The code is unchanged.
+
+To upgrade: nothing.
+
 ## translator-client 0.7.1 — translator main joins d827: its tests build without datom
 
 Translator main is merged into d827, so the line carries main's ds8c (client
