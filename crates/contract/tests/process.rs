@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use translator_contract::{
     Argument, Arguments, Bounds, Emittable, OutputLimit, ProcessCall, ProcessOutcome, Program,
-    Returned, Timeout, Unfinished, Unstarted,
+    Returned, StandardInput, Timeout, Unfinished, Unstarted,
 };
 
 fn bounds(timeout: Duration, limit: i64) -> Bounds {
@@ -15,12 +15,23 @@ fn bounds(timeout: Duration, limit: i64) -> Bounds {
 }
 
 fn shell(script: &str, bounds: Bounds) -> ProcessOutcome {
+    fed(script, StandardInput::Null, bounds)
+}
+
+/// The script run by the shell, reading `standard_input`.
+fn fed(script: &str, standard_input: StandardInput, bounds: Bounds) -> ProcessOutcome {
     ProcessCall {
         program: Program("/bin/sh".into()),
         arguments: Arguments(vec![Argument("-c".into()), Argument(script.into())]),
+        standard_input,
         bounds,
     }
     .emit()
+}
+
+/// A text several times what a pipe holds.
+fn long_text() -> String {
+    "request ".repeat(40_000)
 }
 
 fn returned(outcome: ProcessOutcome) -> Returned {
@@ -105,6 +116,7 @@ fn a_program_that_does_not_start_is_told_from_one_that_ran() {
     let outcome = ProcessCall {
         program: Program("/definitely/not/a/program".into()),
         arguments: Arguments(Vec::new()),
+        standard_input: StandardInput::Null,
         bounds: bounds(Duration::from_secs(1), 1),
     }
     .emit();
@@ -158,4 +170,93 @@ fn termination_leaves_a_process_outside_the_owned_group_alive() {
         ProcessOutcome::Unfinished(Unfinished::Deadline)
     ));
     assert!(sentinel.0.try_wait().expect("inspect sentinel").is_none());
+}
+
+#[test]
+fn a_program_reads_the_text_on_its_standard_input() {
+    let returned = returned(fed(
+        "cat",
+        StandardInput::Text("one request".into()),
+        bounds(Duration::from_secs(2), 64),
+    ));
+    assert!(returned.status.success());
+    assert_eq!(returned.stdout, b"one request");
+}
+
+#[test]
+fn a_program_given_no_input_reads_its_end_at_once() {
+    for standard_input in [StandardInput::Null, StandardInput::Text(String::new())] {
+        let returned = returned(fed(
+            "cat",
+            standard_input,
+            bounds(Duration::from_secs(2), 64),
+        ));
+        assert!(returned.status.success());
+        assert!(returned.stdout.is_empty());
+    }
+}
+
+#[test]
+fn a_text_larger_than_a_pipe_is_written_whole_while_its_output_is_read() {
+    let text = long_text();
+    let returned = returned(fed(
+        "cat",
+        StandardInput::Text(text.clone()),
+        bounds(Duration::from_secs(5), 320_000),
+    ));
+    assert!(returned.status.success());
+    assert_eq!(returned.stdout.len(), text.len());
+    assert!(returned.stdout == text.as_bytes());
+}
+
+#[test]
+fn a_program_that_ends_without_reading_its_input_has_failed_nothing() {
+    for _ in 0..16 {
+        let returned = returned(fed(
+            "exit 4",
+            StandardInput::Text(long_text()),
+            bounds(Duration::from_secs(2), 64),
+        ));
+        assert_eq!(returned.status.code(), Some(4));
+    }
+}
+
+#[test]
+fn a_program_that_closes_its_input_and_runs_on_is_waited_out() {
+    let started = Instant::now();
+    let returned = returned(fed(
+        "exec <&-; sleep 0.2; printf done",
+        StandardInput::Text(long_text()),
+        bounds(Duration::from_secs(5), 64),
+    ));
+    assert!(returned.status.success());
+    assert_eq!(returned.stdout, b"done");
+    assert!(started.elapsed() >= Duration::from_millis(200));
+    assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn a_program_that_reads_part_of_its_input_keeps_what_it_wrote() {
+    let returned = returned(fed(
+        "head -c 7",
+        StandardInput::Text(long_text()),
+        bounds(Duration::from_secs(2), 64),
+    ));
+    assert!(returned.status.success());
+    assert_eq!(returned.stdout, b"request");
+}
+
+#[test]
+fn the_deadline_ends_a_program_that_leaves_its_input_unread() {
+    let started = Instant::now();
+    let outcome = fed(
+        "sleep 30",
+        StandardInput::Text(long_text()),
+        bounds(Duration::from_millis(50), 64),
+    );
+    assert!(matches!(
+        outcome,
+        ProcessOutcome::Unfinished(Unfinished::Deadline)
+    ));
+    assert!(started.elapsed() < Duration::from_secs(2));
 }

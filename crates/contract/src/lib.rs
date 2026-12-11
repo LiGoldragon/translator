@@ -16,10 +16,11 @@
 //! the translator crate that declares it.
 //!
 //! [`ProcessCall`] is the one call every translator can make: a [`Program`]
-//! with its [`Arguments`], within its [`Bounds`]. A Nexus puts the program
-//! and the bounds in its own emission; the translator makes the call of them
-//! and emits it. Emitting it is compiled in only under the `process`
-//! feature, which a translator turns on and a Nexus leaves off.
+//! with its [`Arguments`] and its [`StandardInput`], nothing or one text,
+//! within its [`Bounds`]. A Nexus puts the program and the bounds in its own
+//! emission; the translator makes the call of them and emits it. Emitting it
+//! is compiled in only under the `process` feature, which a translator turns
+//! on and a Nexus leaves off.
 //!
 //! The kinds and the traits declared in `ethos/contract.ethos` are generated
 //! into `src/generated/contract.rs` by ethos-zero; the flake's check refuses
@@ -35,7 +36,7 @@ mod process;
 
 pub use generated::{
     Answered, Argument, Arguments, Bounds, Emittable, Enveloping, NexusFailure, OutputLimit,
-    ProcessCall, Program, Timeout,
+    ProcessCall, Program, StandardInput, Timeout,
 };
 #[cfg(feature = "process")]
 pub use process::{ProcessOutcome, Returned, Unfinished, Unstarted};

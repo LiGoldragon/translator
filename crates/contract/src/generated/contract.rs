@@ -36,6 +36,16 @@ pub struct Argument(pub alloc::string::String);
 )]
 pub struct Arguments(pub alloc::vec::Vec<Argument>);
 #[rustfmt::skip]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "datom",
+    derive(datom_codec::Datomizable, datom_codec::Compositional)
+)]
+pub enum StandardInput {
+    Null,
+    Text(alloc::string::String),
+}
+#[rustfmt::skip]
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(
     feature = "datom",
@@ -68,6 +78,7 @@ pub struct Bounds {
 pub struct ProcessCall {
     pub program: Program,
     pub arguments: Arguments,
+    pub standard_input: StandardInput,
     pub bounds: Bounds,
 }
 #[rustfmt::skip]

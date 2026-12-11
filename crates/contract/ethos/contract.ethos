@@ -4,10 +4,11 @@ Library
   Program.String                                       ; the path of a program a translator calls
   Argument.String                                      ; one argument of a call
   Arguments.⟦ Argument ⟧                               ; the arguments of a call, in order
+  StandardInput.[ Null Text.String ]                   ; what the program reads: nothing, or one text, written and then closed
   Timeout.Integer                                      ; milliseconds one call may run
   OutputLimit.Integer                                  ; bytes of output kept, both pipes together
   Bounds.{ Timeout OutputLimit }                       ; what one call runs within
-  ProcessCall.{ Program Arguments Bounds } ]           ; one program, called once with its arguments, within its bounds
+  ProcessCall.{ Program Arguments StandardInput Bounds } ]  ; one program, called once with its arguments and its input, within its bounds
 [ Emittable.{ []                                       ; traits: what can be emitted, and the outcome
               [ Outcome ]                              ;   of what was observed doing it
               []

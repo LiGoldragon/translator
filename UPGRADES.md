@@ -1,5 +1,27 @@
 # Upgrades
 
+## translator-contract 0.2.0 and translator-serving 0.9.3 — a process call carries its standard input
+
+`ProcessCall` is `{ Program Arguments StandardInput Bounds }`, and
+`StandardInput` is `Null`, the program reads nothing, or `Text`, one text
+written to the program's standard input and then closed. A request too long
+or too private for an argument, which other processes on the host read by
+default, goes there. The text is written as the program takes it, within the
+one wait that reads both output pipes, so a program that fills its output
+before it reads its input is not left waiting. A program that ends or closes its input
+before the text is written whole has failed nothing: the rest is dropped, and
+its outcome is what it would be otherwise. `OutputLimit` bounds output
+alone, and the text has no bound of its own, since the Nexus writes it.
+
+A `ProcessCall` prints and reads as text whole, its `StandardInput` among
+it: what a text holds is in every rendering of the call.
+
+`translator-serving` changes nothing but the contract it takes.
+
+To upgrade: a `ProcessCall` that gave the program no input writes
+`standard_input: StandardInput::Null`, as before in effect. Its Datom gains
+the field, third, after the arguments and before the bounds.
+
 ## translator-contract 0.1.0 and translator-serving 0.9.2 — a translator that names its parts and writes its emissions
 
 A new member, `translator-contract`, holds what a Nexus's own contracts bear,
