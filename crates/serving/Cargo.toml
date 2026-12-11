@@ -1,6 +1,6 @@
 [package]
 name = "translator-serving"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -18,23 +18,23 @@ text = ["datom", "shared-translator/text"]
 
 [dependencies]
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "f95dddeecaddf1a2ce9314e653c68862cc575e4d", optional = true }
-nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "f0b7ad61f6c107fcb25a1900372abc14b3ddf48d", default-features = false }
-nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "f0b7ad61f6c107fcb25a1900372abc14b3ddf48d", default-features = false }
-nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "f0b7ad61f6c107fcb25a1900372abc14b3ddf48d", default-features = false }
+nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
+nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
+nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
 nix = { version = "0.30", features = ["fs", "poll", "process", "signal", "socket", "user"] }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
 rustix = { version = "1", features = ["process", "rand"] }
-shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "79043b078e3bfc214368bb4741f5b73b14503602", default-features = false, features = ["unix"] }
-signal = { git = "https://github.com/LiGoldragon/signal", rev = "8f608d2935e383ff2b48ee1906eef5522a9e9923", default-features = false }
+shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "ec4980317a06b2d0c2d3430e6d4f9e6dd47c7eb0", default-features = false, features = ["unix"] }
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "f8483cd7f8ad45ccf4067768bc8999a6b3ecfa6f", default-features = false }
 tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "rt", "signal"] }
-translator-contract = { path = "../contract", version = "0.3.0" }
+translator-contract = { path = "../contract", version = "0.4.0" }
 
 [dev-dependencies]
 futures-channel = { version = "0.3.34", default-features = false, features = ["std"] }
 futures-util = { version = "0.3.34", default-features = false }
 tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "rt", "rt-multi-thread", "signal"] }
-translator-client = { path = "../client", version = "0.8.0" }
+translator-client = { path = "../client", version = "0.9.0" }
 
 # The pair launcher's test is its own launcher: its main launches a pair when
 # asked to, and otherwise runs each case against a launcher of itself.

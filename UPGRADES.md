@@ -1,5 +1,30 @@
 # Upgrades
 
+## translator-serving 0.12.0 and translator-client 0.9.0 — on signal 16.0.0
+
+Both crates take signal 16.0.0 (f8483cd) and translator 0.13.0 at ec49803
+as `shared-translator`; translator-serving takes nexus-exchange and
+nexus-querying 0.11.0 and nexus-serving 0.12.0, and translator-client takes
+nexus-exchange 0.11.0, all at nexus 7708f8f. Nothing else changes: no
+source, no generated file.
+
+Each `DIGEST` moves with `signal::DIGEST`, through the crates it composes:
+
+- `translator_serving::DIGEST`: -496129234480243519 to 5525169342489977900;
+- `translator_client::DIGEST`: 2958868197733073891 to 916684788021788021.
+
+No greeting changes: these are Libraries, and no contract greets with them
+yet.
+
+To upgrade, repin these together:
+
+- translator, the root crate, at ec49803, the revision translator-serving
+  and translator-client name as `shared-translator`;
+- translator-contract, translator-serving and translator-client at one
+  revision of this release;
+- the nexus crates at 7708f8f, and signal 16.0.0 (f8483cd), with datom-codec
+  f95ddde and protos e1d7e966.
+
 ## translator 0.13.0 and translator-contract 0.4.0 — on signal 16.0.0
 
 Both crates take signal 16.0.0 (f8483cd), whose `DIGEST` is generated, and
