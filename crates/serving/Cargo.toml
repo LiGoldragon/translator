@@ -1,6 +1,6 @@
 [package]
 name = "translator-serving"
-version = "0.9.5"
+version = "0.9.6"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -18,9 +18,9 @@ text = ["datom", "shared-translator/text"]
 
 [dependencies]
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "740e59ca7f30ab6faa675537d896fb9a38f46d1c", optional = true }
-nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4", default-features = false }
-nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4", default-features = false }
-nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4", default-features = false }
+nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "aaf194984f5132a55a599288bc042687cd6b708d", default-features = false }
+nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "aaf194984f5132a55a599288bc042687cd6b708d", default-features = false }
+nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "aaf194984f5132a55a599288bc042687cd6b708d", default-features = false }
 nix = { version = "0.30", features = ["fs", "poll", "process", "signal", "socket", "user"] }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }

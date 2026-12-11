@@ -1,5 +1,22 @@
 # Upgrades
 
+## translator-serving 0.9.6 and translator-client 0.7.2 — restart at the same translator sockets
+
+Both the public and meta translator sockets now use nexus-serving 0.10.1
+(nexus `aaf1949`). After TERM or KILL leaves socket files behind, the
+restarted translator can bind both paths again without manual cleanup.
+A socket still accepting connections is left in place.
+
+The client moves to the same nexus revision so that a Nexus component can
+implement `nexus_exchange::Named` once for both its CLI and its translator.
+Leaving the client on `2cfaf66` would make Rust treat the two copies of
+`Named` as different traits, even though their definitions are identical.
+
+To upgrade: rebuild with serving 0.9.6 and client 0.7.2. Consumers that
+name nexus crates directly should pin them to `aaf1949` as well. The
+translator root remains 0.11.0; the wire, place file and stored data are
+unchanged.
+
 ## translator-serving 0.9.5 — the failure test accepts peer closure
 
 After a Nexus answers with a typed failure, the translator closes that call

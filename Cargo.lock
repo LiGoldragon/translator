@@ -268,7 +268,7 @@ dependencies = [
 [[package]]
 name = "nexus"
 version = "0.15.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
+source = "git+https://github.com/LiGoldragon/nexus?rev=aaf194984f5132a55a599288bc042687cd6b708d#aaf194984f5132a55a599288bc042687cd6b708d"
 dependencies = [
  "ethos-zero",
  "futures-util",
@@ -281,7 +281,7 @@ dependencies = [
 [[package]]
 name = "nexus-exchange"
 version = "0.9.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
+source = "git+https://github.com/LiGoldragon/nexus?rev=aaf194984f5132a55a599288bc042687cd6b708d#aaf194984f5132a55a599288bc042687cd6b708d"
 dependencies = [
  "datom-codec",
  "protos",
@@ -293,7 +293,7 @@ dependencies = [
 [[package]]
 name = "nexus-querying"
 version = "0.9.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
+source = "git+https://github.com/LiGoldragon/nexus?rev=aaf194984f5132a55a599288bc042687cd6b708d#aaf194984f5132a55a599288bc042687cd6b708d"
 dependencies = [
  "nexus-exchange",
  "rkyv",
@@ -302,8 +302,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-serving"
-version = "0.10.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4#2cfaf660a2ccbdae42f45579f29d97b51b3ff0a4"
+version = "0.10.1"
+source = "git+https://github.com/LiGoldragon/nexus?rev=aaf194984f5132a55a599288bc042687cd6b708d#aaf194984f5132a55a599288bc042687cd6b708d"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "translator-client"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -651,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "translator-serving"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "datom-codec",
  "futures-channel",
