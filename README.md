@@ -60,8 +60,10 @@ connection on a thread, keeping nobody out: the caller from SO_PEERCRED.
 The translator keeps nothing: every value a person sets is the Nexus's,
 kept in its Matrix, and reaches the translator inside the emission that
 needs it. Ordinary and meta text alike is read within the bootstrap's
-budget, carried whole to the Nexus's socket as its call with the Caller,
-and every answer of its exchange written back as text until the Nexus ends
+budget, carried whole to the Nexus's socket as its call with the Caller, on
+a connection of its own, for every exchange is one connection, dialed by
+the side that begins it, and every answer of its exchange written back as
+text until the Nexus ends
 it, then `Ended`, or `Failed` with what ended it. Every exchange ends, a
 one-answer exchange after its answer as a subscription after its last
 frame, so the translator needs no knowledge of which answer is a frame. An

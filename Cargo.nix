@@ -44,9 +44,9 @@ rec {
   # workspaceMembers."${crateName}".build.override { features = [ "default" "feature1" ... ]; }.
   workspaceMembers = {
     "translator" = rec {
-      packageId = "translator 0.5.3";
+      packageId = "translator";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "translator 0.5.3";
+        packageId = "translator";
       };
 
       # Debug support which might change between releases.
@@ -249,7 +249,7 @@ rec {
         ];
 
       };
-      "datom-codec" = rec {
+      "datom-codec 0.33.1" = rec {
         crateName = "datom-codec";
         version = "0.33.1";
         edition = "2024";
@@ -263,12 +263,12 @@ rec {
         dependencies = [
           {
             name = "datom-codec-derive";
-            packageId = "datom-codec-derive";
+            packageId = "datom-codec-derive 0.32.3";
             rename = "derive";
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.33.0";
           }
           {
             name = "rkyv";
@@ -283,7 +283,33 @@ rec {
         };
         resolvedDefaultFeatures = [ "rkyv" ];
       };
-      "datom-codec-derive" = rec {
+      "datom-codec 0.35.0" = rec {
+        crateName = "datom-codec";
+        version = "0.35.0";
+        edition = "2024";
+        workspace_member = null;
+        src = pkgs.fetchgit {
+          url = "https://github.com/LiGoldragon/datom-codec";
+          rev = "8c83c8ec4072a5d5ade1faca752d5b1c3a277f2f";
+          sha256 = "0cszqvhc6vs0n0ryqapnzlgga6fsj9nkbk0yil6mvd8vi9y2w33k";
+        };
+        libName = "datom_codec";
+        dependencies = [
+          {
+            name = "datom-codec-derive";
+            packageId = "datom-codec-derive 0.33.0";
+            rename = "derive";
+          }
+          {
+            name = "protos";
+            packageId = "protos 0.34.2";
+          }
+        ];
+        features = {
+          "rkyv" = [ "dep:rkyv" "protos/rkyv" ];
+        };
+      };
+      "datom-codec-derive 0.32.3" = rec {
         crateName = "datom-codec-derive";
         version = "0.32.3";
         edition = "2024";
@@ -292,6 +318,35 @@ rec {
           url = "https://github.com/LiGoldragon/datom-codec";
           rev = "09a0526949b043f921b6d3ce115b7f455291f2e2";
           sha256 = "18cplyk9f5nrqs35fgqpimfi507l38qvkmkx3z2qm2vwi1rlii2d";
+        };
+        procMacro = true;
+        libName = "datom_codec_derive";
+        dependencies = [
+          {
+            name = "proc-macro2";
+            packageId = "proc-macro2";
+          }
+          {
+            name = "quote";
+            packageId = "quote";
+          }
+          {
+            name = "syn";
+            packageId = "syn 2.0.119";
+            features = [ "full" ];
+          }
+        ];
+
+      };
+      "datom-codec-derive 0.33.0" = rec {
+        crateName = "datom-codec-derive";
+        version = "0.33.0";
+        edition = "2024";
+        workspace_member = null;
+        src = pkgs.fetchgit {
+          url = "https://github.com/LiGoldragon/datom-codec";
+          rev = "8c83c8ec4072a5d5ade1faca752d5b1c3a277f2f";
+          sha256 = "0cszqvhc6vs0n0ryqapnzlgga6fsj9nkbk0yil6mvd8vi9y2w33k";
         };
         procMacro = true;
         libName = "datom_codec_derive";
@@ -375,7 +430,7 @@ rec {
         dependencies = [
           {
             name = "datom-codec";
-            packageId = "datom-codec";
+            packageId = "datom-codec 0.33.1";
             features = [ "rkyv" ];
           }
           {
@@ -388,7 +443,7 @@ rec {
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.33.0";
             features = [ "rkyv" ];
           }
           {
@@ -427,7 +482,7 @@ rec {
         dependencies = [
           {
             name = "datom-codec";
-            packageId = "datom-codec";
+            packageId = "datom-codec 0.33.1";
             features = [ "rkyv" ];
           }
           {
@@ -440,7 +495,7 @@ rec {
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.33.0";
             features = [ "rkyv" ];
           }
           {
@@ -908,13 +963,13 @@ rec {
       };
       "nexus" = rec {
         crateName = "nexus";
-        version = "0.12.0";
+        version = "0.13.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "4a7eb8de534880629dc165a1a467f271009c79aa";
-          sha256 = "125b90qk6418f1jyhjsqirjilma3jbv91djrkxcngarz13hk86sp";
+          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
+          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
         };
         dependencies = [
           {
@@ -964,24 +1019,24 @@ rec {
       };
       "nexus-exchange" = rec {
         crateName = "nexus-exchange";
-        version = "0.6.0";
+        version = "0.7.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "4a7eb8de534880629dc165a1a467f271009c79aa";
-          sha256 = "125b90qk6418f1jyhjsqirjilma3jbv91djrkxcngarz13hk86sp";
+          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
+          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
         };
         libName = "nexus_exchange";
         dependencies = [
           {
             name = "datom-codec";
-            packageId = "datom-codec";
+            packageId = "datom-codec 0.33.1";
             optional = true;
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.33.0";
             optional = true;
           }
           {
@@ -997,7 +1052,7 @@ rec {
           }
           {
             name = "translator";
-            packageId = "translator 0.5.2";
+            packageId = "translator";
             rename = "shared-translator";
             usesDefaultFeatures = false;
             features = [ "unix" ];
@@ -1010,13 +1065,13 @@ rec {
       };
       "nexus-querying" = rec {
         crateName = "nexus-querying";
-        version = "0.6.0";
+        version = "0.7.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "4a7eb8de534880629dc165a1a467f271009c79aa";
-          sha256 = "125b90qk6418f1jyhjsqirjilma3jbv91djrkxcngarz13hk86sp";
+          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
+          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
         };
         libName = "nexus_querying";
         dependencies = [
@@ -1040,13 +1095,13 @@ rec {
       };
       "nexus-serving" = rec {
         crateName = "nexus-serving";
-        version = "0.7.0";
+        version = "0.8.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "4a7eb8de534880629dc165a1a467f271009c79aa";
-          sha256 = "125b90qk6418f1jyhjsqirjilma3jbv91djrkxcngarz13hk86sp";
+          rev = "7df3919fa44b6b9f96b469177dfd263a6abbe326";
+          sha256 = "05rs1h7173pzj55bjxidhc6fp2ddl0dgnni8fh4f1w7hxawfm62q";
         };
         libName = "nexus_serving";
         dependencies = [
@@ -1094,7 +1149,7 @@ rec {
           }
           {
             name = "translator";
-            packageId = "translator 0.5.2";
+            packageId = "translator";
             rename = "shared-translator";
             usesDefaultFeatures = false;
             features = [ "unix" ];
@@ -1252,7 +1307,7 @@ rec {
         };
         resolvedDefaultFeatures = [ "default" "proc-macro" ];
       };
-      "protos" = rec {
+      "protos 0.33.0" = rec {
         crateName = "protos";
         version = "0.33.0";
         edition = "2024";
@@ -1275,6 +1330,20 @@ rec {
           "rkyv" = [ "dep:rkyv" ];
         };
         resolvedDefaultFeatures = [ "rkyv" ];
+      };
+      "protos 0.34.2" = rec {
+        crateName = "protos";
+        version = "0.34.2";
+        edition = "2024";
+        workspace_member = null;
+        src = pkgs.fetchgit {
+          url = "https://github.com/LiGoldragon/protos";
+          rev = "88d3cdb6a59ac7399c81a672e2c469a85e4743cb";
+          sha256 = "00m91l33ajdlrbrrz8m1wm4v2jj943rdfk9122kha32dyzzpk4v2";
+        };
+        features = {
+          "rkyv" = [ "dep:rkyv" ];
+        };
       };
       "ptr_meta" = rec {
         crateName = "ptr_meta";
@@ -1647,19 +1716,19 @@ rec {
       };
       "signal" = rec {
         crateName = "signal";
-        version = "11.2.0";
+        version = "12.0.0";
         edition = "2024";
         links = "signal";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/signal";
-          rev = "4f5cbb9322ecae7a8821439179e778d495d7804a";
-          sha256 = "14f2bwprz32psr58n9i36padya0r4p54hwm1yq145h1ab6nawvk2";
+          rev = "5c1791aa885cdd24a107538a890186c130e1b7a7";
+          sha256 = "1dmphp8pbqhav9fsmlfs219hpgb7zg5802l6bkimwhy90z69z1d0";
         };
         dependencies = [
           {
             name = "datom-codec";
-            packageId = "datom-codec";
+            packageId = "datom-codec 0.35.0";
             optional = true;
           }
           {
@@ -1669,7 +1738,7 @@ rec {
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.34.2";
             optional = true;
           }
           {
@@ -2127,72 +2196,15 @@ rec {
         };
         resolvedDefaultFeatures = [ "once_cell" "std" ];
       };
-      "translator 0.5.2" = rec {
+      "translator" = rec {
         crateName = "translator";
-        version = "0.5.2";
-        edition = "2021";
-        workspace_member = null;
-        src = pkgs.fetchgit {
-          url = "https://github.com/LiGoldragon/translator";
-          rev = "29601a3485bf8b726e7a2da7b3fa73a8a8bce58d";
-          sha256 = "1jsa473338b64cr1bsbwmk1zczs3vba66qxhf5yw4kgaai1ich7z";
-        };
-        dependencies = [
-          {
-            name = "datom-codec";
-            packageId = "datom-codec";
-            optional = true;
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-            optional = true;
-          }
-          {
-            name = "nix";
-            packageId = "nix";
-            optional = true;
-            features = [ "poll" "socket" ];
-          }
-          {
-            name = "protos";
-            packageId = "protos";
-            optional = true;
-          }
-          {
-            name = "rkyv";
-            packageId = "rkyv";
-            usesDefaultFeatures = false;
-            features = [ "std" "bytecheck" "little_endian" "pointer_width_32" "unaligned" ];
-          }
-          {
-            name = "rustix";
-            packageId = "rustix";
-            target = { target, features }: (target."unix" or false);
-            features = [ "process" "fs" ];
-          }
-          {
-            name = "signal";
-            packageId = "signal";
-            usesDefaultFeatures = false;
-          }
-        ];
-        features = {
-          "datom" = [ "dep:datom-codec" "dep:protos" "signal/datom" ];
-          "text" = [ "datom" ];
-          "unix" = [ "dep:libc" "dep:nix" ];
-        };
-        resolvedDefaultFeatures = [ "datom" "text" "unix" ];
-      };
-      "translator 0.5.3" = rec {
-        crateName = "translator";
-        version = "0.5.3";
+        version = "0.8.0";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         dependencies = [
           {
             name = "datom-codec";
-            packageId = "datom-codec";
+            packageId = "datom-codec 0.33.1";
             optional = true;
           }
           {
@@ -2208,7 +2220,7 @@ rec {
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.33.0";
             optional = true;
           }
           {
@@ -2238,14 +2250,14 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.4.0";
+        version = "0.5.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
         dependencies = [
           {
             name = "datom-codec";
-            packageId = "datom-codec";
+            packageId = "datom-codec 0.33.1";
             optional = true;
           }
           {
@@ -2255,7 +2267,7 @@ rec {
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.33.0";
             optional = true;
           }
           {
@@ -2271,7 +2283,7 @@ rec {
           }
           {
             name = "translator";
-            packageId = "translator 0.5.2";
+            packageId = "translator";
             rename = "shared-translator";
             usesDefaultFeatures = false;
             features = [ "unix" ];
@@ -2284,14 +2296,14 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.6.0";
+        version = "0.7.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";
         dependencies = [
           {
             name = "datom-codec";
-            packageId = "datom-codec";
+            packageId = "datom-codec 0.33.1";
             optional = true;
           }
           {
@@ -2316,7 +2328,7 @@ rec {
           }
           {
             name = "protos";
-            packageId = "protos";
+            packageId = "protos 0.33.0";
             optional = true;
           }
           {
@@ -2343,7 +2355,7 @@ rec {
           }
           {
             name = "translator";
-            packageId = "translator 0.5.2";
+            packageId = "translator";
             rename = "shared-translator";
             usesDefaultFeatures = false;
             features = [ "unix" ];

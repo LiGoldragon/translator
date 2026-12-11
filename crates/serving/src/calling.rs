@@ -9,14 +9,15 @@ use signal::{Contracted, Delivery, Dispatch, FrameCapacity, Restorable, Signal, 
 use crate::error::TranslatorError;
 
 /// A call a Nexus socket answers with `Response`: one query of its call
-/// contract, carried on one exchange of a greeted connection.
+/// contract, carried on a connection of its own, the one exchange on it.
 pub trait NexusCalling<Response>: Contracted + Sized {
-    /// Greets the socket, opens one exchange carrying the call and hands each
-    /// answer to `answered`, until the Nexus ends the exchange, waiting as
-    /// `patience` allows. Every exchange ends, a one-answer exchange after
-    /// its answer as a subscription after its last frame, so the call needs
-    /// no knowledge of which it is: an end Completed is `Ok`, and a fault or
-    /// a connection closed before the end is the error.
+    /// Connects to the socket, greets it, opens the connection's one exchange
+    /// with the call and hands each answer to `answered`, until the Nexus
+    /// ends the exchange, waiting as `patience` allows. Every exchange ends,
+    /// a one-answer exchange after its answer as a subscription after its
+    /// last frame, so the call needs no knowledge of which it is: an end
+    /// Completed is `Ok`, and a fault or a connection closed before the end
+    /// is the error.
     fn call(
         self,
         socket: &Path,
@@ -43,8 +44,8 @@ where
         let stream = UnixStream::connect(socket).map_err(TranslatorError::Io)?;
         let mut connection =
             QueryingConnection::<Query, Response>::greeted(stream, patience, capacity)?;
-        let exchange = connection.open(self)?;
-        connection.follow(exchange, answered)
+        connection.open(self)?;
+        connection.follow(answered)
     }
 }
 

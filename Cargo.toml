@@ -30,3 +30,9 @@ nix = { version = "0.30", features = ["poll", "socket"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["process", "fs"] }
+
+# The serving and client crates, and the nexus crates they take, name this
+# crate from git at the revision the nexus crates pin. Within this workspace
+# that revision is this crate itself, so the graph holds one translator.
+[patch."https://github.com/LiGoldragon/translator"]
+translator = { path = "." }

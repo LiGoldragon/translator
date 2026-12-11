@@ -1,5 +1,18 @@
 # Upgrades
 
+## translator 0.8.0, translator-client 0.5.0 and translator-serving 0.7.0 — every exchange is one connection
+
+All three crates move to signal 12.0.0 and the nexus crates on it (nexus
+0.13.0, nexus-exchange and nexus-querying 0.7.0, nexus-serving 0.8.0), whose
+exchange layer carries one exchange on each connection, dialed by the side
+that begins it (vision:nexus:1). The translator already dialed one connection
+for each call it carries to its Nexus; `NexusCalling::call` now opens that
+connection's one exchange and follows it, and nothing a translator writes
+changes. The version numbers skip 0.6.0 and 0.7.0 of `translator`, which
+unmerged branches carry.
+
+To upgrade: repin the three crates, the nexus crates and signal together.
+
 ## translator-serving 0.6.0 — the translator keeps no settings of its own
 
 A value a person sets is the Nexus's: it is kept in the Nexus's Matrix and

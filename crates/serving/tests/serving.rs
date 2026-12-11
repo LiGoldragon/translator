@@ -16,8 +16,8 @@ use nexus_serving::{OwnedListener, SocketBinding};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, ProcessId};
 use signal::{
-    Answer as Answered, ByteViewable, Contracted, Delivery, Dispatch, Ending, FrameCapacity,
-    FrameReading, FrameWriting, Restorable, Signal, Signalizable,
+    ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameReading,
+    FrameWriting, Restorable, Signal, Signalizable,
 };
 use translator_serving::{
     Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, FreshInstance,
@@ -269,8 +269,8 @@ enum Answering {
 }
 
 /// A Nexus socket `socket` in `runtime` that greets one connection, checks
-/// that its one exchange carries `expected` from this process, and answers
-/// it as `answering` says.
+/// that its one query carries `expected` from this process, and answers it
+/// as `answering` says.
 fn nexus_at(
     runtime: &Path,
     socket: &str,
@@ -297,12 +297,12 @@ fn nexus_at(
                 capacity,
             )
             .expect("receipt frame");
-        let Dispatch::Open(opening) = read(&mut stream) else {
-            panic!("the translator opens an exchange");
+        let Dispatch::Query(call) = read(&mut stream) else {
+            panic!("the translator puts its query");
         };
-        assert_eq!(opening.query.query, expected);
+        assert_eq!(call.query, expected);
         assert_eq!(
-            opening.query.caller.process_id,
+            call.caller.process_id,
             ProcessId(i64::from(std::process::id()))
         );
         let deliver = |stream: &mut UnixStream, delivery: Delivery<Response>| {
@@ -316,22 +316,13 @@ fn nexus_at(
             Answering::Held(responses, release) => (responses, Some(Some(release))),
         };
         for response in responses {
-            deliver(
-                &mut stream,
-                Delivery::Answer(Answered {
-                    exchange: opening.exchange,
-                    response,
-                }),
-            );
+            deliver(&mut stream, Delivery::Answer(response));
         }
         if let Some(release) = ending {
             if let Some(release) = release {
                 release.recv().expect("released");
             }
-            deliver(
-                &mut stream,
-                Delivery::End(Ending::completed(opening.exchange)),
-            );
+            deliver(&mut stream, Delivery::End(Conclusion::Completed));
         }
     })
 }
@@ -435,7 +426,7 @@ fn a_nexus_that_closes_before_the_end_is_answered_as_a_failure() {
     assert_eq!(frames.len(), 2, "{frames:?}");
     assert_eq!(frames[0].payload, b"Counted.6");
     assert!(
-        refusal(&frames[1]).contains("closed before ending the exchange"),
+        refusal(&frames[1]).contains("ClosedBeforeEnd"),
         "{frames:?}"
     );
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
