@@ -1,10 +1,34 @@
 # Upgrades
 
+## translator-serving 0.11.0 and translator-client 0.8.0 — on the nexus that exports DIGEST
+
+Both crates take nexus-exchange 0.10.0, nexus-querying 0.10.0 and
+nexus-serving 0.11.0 (nexus f0b7ad6), with signal 15.0.0 (8f608d2),
+datom-codec 0.41.0 (f95ddde) and translator 0.12.0. Their generated files
+are regenerated with ethos-zero 41.0.0 (ab7a180), and each exports
+`DIGEST`:
+
+- `translator_serving::DIGEST` composes `shared_translator`, `nexus_exchange`,
+  `nexus_serving`, `signal` and `translator_contract`;
+- `translator_client::DIGEST` composes `shared_translator`.
+
+Both are Libraries, so no greeting changes. Ethos-zero reports the
+`:crate:` imports of hand-written Rust as omissions: `:crate:translating`,
+`:crate:calling` and `:crate:error` in serving, and `:crate:client` in
+client.
+
+Breaking, in Rust: Signal's major and the codec move. A hand-written
+`Contracted` impl writes
+`const CONTRACT_DIGEST: ContractDigest = Handshake::of_source(ETHOS).contract_digest;`
+where it wrote `CONTRACT_SOURCE`, and greets as before. To upgrade, repin
+the translator crates, the nexus crates, signal 15.0.0, datom-codec f95ddde
+and protos e1d7e966 together.
+
 ## translator 0.12.0 and translator-contract 0.3.0 — each namespace exports its DIGEST
 
 Both crates take signal 15.0.0 (8f608d2) and datom-codec 0.41.0 (f95ddde),
 the codec ethos-zero 41 depends on, and their generated files are
-regenerated with ethos-zero 41.0.0 (16ccc2c). Every generated
+regenerated with ethos-zero 41.0.0 (ab7a180). Every generated
 namespace exports `pub const DIGEST: signal::ContractDigest`, so a
 contract that imports from it composes its digest:
 

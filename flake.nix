@@ -6,7 +6,7 @@
     # The generator that regenerates each committed Ethos generation for its
     # check: 41.0.0, the one the nexus crates are generated with.
     ethos-zero = {
-      url = "github:LiGoldragon/ethos-zero/16ccc2cdff0f4aae040e0adeffcd89f9c3a0cc39";
+      url = "github:LiGoldragon/ethos-zero/ab7a180db70193a0e6cd0a6e4467b49aab977e74";
       inputs.base.follows = "base";
     };
   };

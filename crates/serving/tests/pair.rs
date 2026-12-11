@@ -84,7 +84,9 @@ struct NexusCall {
 }
 
 impl Contracted for NexusCall {
-    const CONTRACT_SOURCE: &'static str = "Signal [] [ Call.{ Caller MetaQuery } ] [] []";
+    const CONTRACT_DIGEST: signal::ContractDigest =
+        signal::Handshake::of_source("Signal [] [ Call.{ Caller MetaQuery } ] [] []")
+            .contract_digest;
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]

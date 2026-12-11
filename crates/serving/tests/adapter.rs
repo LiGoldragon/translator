@@ -60,7 +60,8 @@ struct Call {
 }
 
 impl Contracted for Call {
-    const CONTRACT_SOURCE: &'static str = "Signal [] [ Call.{ Caller Query } ] [] []";
+    const CONTRACT_DIGEST: signal::ContractDigest =
+        signal::Handshake::of_source("Signal [] [ Call.{ Caller Query } ] [] []").contract_digest;
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
