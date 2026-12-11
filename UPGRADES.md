@@ -1,5 +1,28 @@
 # Upgrades
 
+## translator-serving 0.10.0 — a pair told to end stops cleanly, and exits 0
+
+`PairRunning::launch` now returns `Result<PairStopped, LaunchFailure>`.
+When the launcher is told to end, by SIGTERM or SIGINT, it stops both
+children and returns `PairStopped::Terminated` or `PairStopped::Interrupted`,
+so a pair binary exits 0 and systemd records a stop as clean, not as failed.
+A child that ends first is still a `LaunchFailure`, and the binary exits 1.
+A signal read in the same moment as a child's end is the reason: a stop of
+the whole process group, systemd's default `KillMode=control-group`, reaches
+the children with the launcher.
+
+To upgrade, in each pair binary's `main`, which returns
+`Result<(), Box<dyn std::error::Error>>`, write
+
+```rust
+Pairing::launch(Pairing::from_arguments(std::env::args().skip(1).collect())?)?;
+Ok(())
+```
+
+where it matched the old `Infallible` with `match Pairing::launch(...)? {}`.
+A clean stop prints nothing; the old `launcher told to end: SIGTERM` line is
+gone. The wire, the place file and stored data are unchanged.
+
 ## translator-serving 0.9.6 and translator-client 0.7.2 — restart at the same translator sockets
 
 Both the public and meta translator sockets now use nexus-serving 0.10.1

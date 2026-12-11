@@ -18,7 +18,9 @@ Library
   NexusExecutable.String
   TranslatorExecutable.String
   Pairing.{ Place NexusExecutable TranslatorExecutable Admission TextLimits }
-  LaunchFailure.String ]                               ; what refused or ended a pair launch, in words
+  LaunchFailure.String                                 ; what refused or ended a pair launch, in words
+  PairStopped.[ Terminated Interrupted ] ]            ; a clean stop: told to end by SIGTERM or SIGINT, the launcher
+                                                       ;   ended both its children
 [ EmissionAnswering.{ [ Translator ]                  ; traits: the emission lane, what the translator
                       [ Emission<EmissionRestoring>    ;   does in the world when its Nexus asks
                         Outcome<Signalizable> ]
@@ -32,7 +34,7 @@ Library
               [ budget.[ Budget ] ] }                 ;   codec's own Budget, where the text feature has the codec
   PairReading.{ [ Sized ] [] []                       ; the launcher's arguments: the place's datom, the two
                 [ from_arguments:{ [ ⟦String⟧ ] [ Result<Self LaunchFailure> ] } ] }  ;   executables, the admission, the text limits
-  PairRunning.[ launch:{ [ Self ] [ Result<Infallible LaunchFailure> ] } ]  ; the pair started, each bootstrapped with the other; ends only in failure
+  PairRunning.[ launch:{ [ Self ] [ Result<PairStopped LaunchFailure> ] } ]  ; the pair started, each bootstrapped with the other; ends stopped when told, otherwise in failure
   IntegerArguments.[ integer!{ [ AsRef<str> ] [ Result<Integer LaunchFailure> ] } ]  ; the next argument as an integer, the name naming it when missing
   TranslatorServing.[ serve:{ [ Self Borrow<TranslatorBootstrap> ]  ; both sockets of the bootstrap's place served; ends only
                               [ Result<Infallible TranslatorError> ] } ]  ;   when the ordinary listener fails

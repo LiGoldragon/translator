@@ -1,5 +1,8 @@
 //! The pair launcher ends both its children when it is told to end, by
-//! SIGTERM or SIGINT, and when either child ends.
+//! SIGTERM or SIGINT, and when either child ends. Told to end, it stops
+//! cleanly and exits 0, also when the signal reaches its whole process group,
+//! children and all, as systemd's stop does; a child that ends first is a
+//! failure.
 //!
 //! This test binary is its own launcher: run with `TRANSLATOR_PAIR_LAUNCHER`
 //! in its environment it launches a pair from its arguments, as a
@@ -9,10 +12,11 @@
 //! reads both identifiers as they are written.
 
 use std::io::{BufRead, BufReader, Read};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
 
-use nix::sys::signal::{Signal as ProcessSignal, kill};
+use nix::sys::signal::{Signal as ProcessSignal, kill, killpg};
 use nix::unistd::Pid;
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use translator_serving::{PairReading, PairRunning, Pairing};
@@ -21,11 +25,15 @@ const LAUNCHER: &str = "TRANSLATOR_PAIR_LAUNCHER";
 
 fn main() -> ExitCode {
     if std::env::var_os(LAUNCHER).is_some() {
-        let launched =
-            Pairing::from_arguments(std::env::args().skip(1).collect()).and_then(Pairing::launch);
-        let Err(error) = launched;
-        eprintln!("{error}");
-        return ExitCode::FAILURE;
+        return match Pairing::from_arguments(std::env::args().skip(1).collect())
+            .and_then(Pairing::launch)
+        {
+            Ok(_stopped) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
     }
     for (name, case) in [
         (
@@ -35,6 +43,10 @@ fn main() -> ExitCode {
         (
             "a_launcher_ended_by_sigint_ends_its_pair",
             Case::Told(ProcessSignal::SIGINT),
+        ),
+        (
+            "a_launcher_stopped_with_its_whole_group_by_sigterm_stops_cleanly",
+            Case::ToldTogether(ProcessSignal::SIGTERM),
         ),
         (
             "a_nexus_that_ends_ends_its_translator",
@@ -62,6 +74,9 @@ enum Member {
 enum Case {
     /// The launcher is sent this signal.
     Told(ProcessSignal),
+    /// The launcher's whole process group, its children with it, is sent
+    /// this signal.
+    ToldTogether(ProcessSignal),
     /// This child is killed.
     Ended(Member),
 }
@@ -81,12 +96,14 @@ impl Case {
             Case::Told(signal) => {
                 kill(launcher_pid(&launched.launcher), signal).expect("the launcher is signalled");
             }
+            Case::ToldTogether(signal) => {
+                killpg(launcher_pid(&launched.launcher), signal).expect("the group is signalled");
+            }
             Case::Ended(member) => {
                 kill(launched.member(member), ProcessSignal::SIGKILL).expect("the child is killed");
             }
         }
         let status = launched.launcher.wait().expect("the launcher ends");
-        assert!(!status.success(), "{name}: the launch ends in an error");
         let mut reported = String::new();
         launched
             .launcher
@@ -95,12 +112,26 @@ impl Case {
             .expect("launcher stderr")
             .read_to_string(&mut reported)
             .expect("launcher stderr read");
-        let expected = match self {
-            Case::Told(signal) => format!("launcher told to end: {signal}"),
-            Case::Ended(Member::Nexus) => "paired process ended: the Nexus".to_owned(),
-            Case::Ended(Member::Translator) => "paired process ended: the translator".to_owned(),
-        };
-        assert!(reported.contains(&expected), "{name}: {reported}");
+        match self {
+            Case::Told(_) | Case::ToldTogether(_) => {
+                assert!(
+                    status.success(),
+                    "{name}: the stop is clean: {status} {reported}"
+                );
+                assert!(
+                    reported.is_empty(),
+                    "{name}: a clean stop says nothing: {reported}"
+                );
+            }
+            Case::Ended(member) => {
+                assert!(!status.success(), "{name}: the launch ends in an error");
+                let expected = match member {
+                    Member::Nexus => "paired process ended: the Nexus",
+                    Member::Translator => "paired process ended: the translator",
+                };
+                assert!(reported.contains(expected), "{name}: {reported}");
+            }
+        }
         for (member, pid) in [
             ("daemon", launched.nexus),
             ("translator", launched.translator),
@@ -126,6 +157,7 @@ impl Launched {
         let nexus = script(directory, "nexus");
         let translator = script(directory, "translator");
         let mut launcher = Command::new(std::env::current_exe().expect("this binary"))
+            .process_group(0)
             .env(LAUNCHER, "1")
             .args([
                 shared_translator::encode(&place),

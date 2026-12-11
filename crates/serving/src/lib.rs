@@ -24,7 +24,8 @@
 //! budget is, which the launcher takes from its configuration. It then waits
 //! on events, tokio's signal streams for SIGTERM and SIGINT and a pidfd for
 //! each child, and ends both children when it is told to end or when either
-//! ends.
+//! ends. Told to end, it stops cleanly, and its binary exits 0; a child that
+//! ends first is a failure.
 //!
 //! The lanes, the traits and the pair launcher read and write text, so they
 //! are compiled in only under the `text` feature, which a translator turns on.
@@ -76,7 +77,7 @@ pub use connection::{Connection, ConnectionServing};
 pub use error::TranslatorError;
 pub use generated::{
     Budgeting, DepthLimit, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable, NodeLimit,
-    Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
+    PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use instance::FreshInstance;
 pub use nexus_serving::{InstanceId, NexusBootstrap, Rejection};

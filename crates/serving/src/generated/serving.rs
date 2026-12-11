@@ -87,6 +87,16 @@ pub struct Pairing {
 )]
 pub struct LaunchFailure(pub alloc::string::String);
 #[rustfmt::skip]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "datom",
+    derive(datom_codec::Datomizable, datom_codec::Compositional)
+)]
+pub enum PairStopped {
+    Terminated,
+    Interrupted,
+}
+#[rustfmt::skip]
 pub trait EmissionAnswering: crate::translating::Translator {
     type Emission: crate::calling::EmissionRestoring;
     type Outcome: signal::Signalizable;
@@ -119,9 +129,7 @@ pub trait PairReading: Sized {
 }
 #[rustfmt::skip]
 pub trait PairRunning {
-    fn launch(
-        input: Self,
-    ) -> core::result::Result<std::convert::Infallible, LaunchFailure>
+    fn launch(input: Self) -> core::result::Result<PairStopped, LaunchFailure>
     where
         Self: Sized;
 }

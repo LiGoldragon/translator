@@ -31,7 +31,7 @@ use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
 use crate::budget::ValidTextBudget;
 use crate::generated::{
     Budgeting, DepthLimit, FreshInstance, IntegerArguments, LaunchFailure, NexusExecutable,
-    NodeLimit, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
+    NodeLimit, PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use crate::generated::{PairReading, PairRunning};
 
@@ -105,20 +105,23 @@ impl<A: Iterator<Item = String>> IntegerArguments for A {
 /// the translator's with the text limits it starts with. The launch then
 /// waits: when either process ends, the other is stopped, and the launch ends
 /// in a failure naming the one that ended; when the launcher is told to end,
-/// by SIGTERM or SIGINT, both are stopped, and the launch ends in a failure
-/// naming the signal. It never returns otherwise.
+/// by SIGTERM or SIGINT, both are stopped, and the launch ends in a clean
+/// stop naming the signal, so a pair binary exits 0. It never returns
+/// otherwise.
 ///
 /// SIGTERM and SIGINT are caught from before either child starts, so a
 /// signal at any moment after is read; each child starts with neither caught
-/// nor blocked, since exec resets a caught signal.
+/// nor blocked, since exec resets a caught signal. A signal read in the same
+/// moment as a child's end is the reason, since a stop of the whole process
+/// group, as systemd's, reaches the children with it.
 impl PairRunning for Pairing {
-    fn launch(pairing: Self) -> Result<std::convert::Infallible, LaunchFailure> {
+    fn launch(pairing: Self) -> Result<PairStopped, LaunchFailure> {
         pairing.run().map_err(LaunchFailure::from)
     }
 }
 
 impl Pairing {
-    fn run(self) -> Result<std::convert::Infallible, Failure> {
+    fn run(self) -> Result<PairStopped, Failure> {
         let place = &self.place;
         validate_place_name(&place.place_name.0)?;
         place.prepare_for_start()?;
@@ -178,7 +181,7 @@ impl Pairing {
         nexus.stop();
         translator.stop();
         match ending? {
-            Ending::Told(signal) => Err(format!("launcher told to end: {signal}").into()),
+            Ending::Told(stopped) => Ok(stopped),
             Ending::Nexus => Err(format!("paired process ended: the Nexus {}", nexus.id()).into()),
             Ending::Translator => {
                 Err(format!("paired process ended: the translator {}", translator.id()).into())
@@ -189,8 +192,8 @@ impl Pairing {
 
 /// What ended the pair's run.
 enum Ending {
-    /// The launcher was told to end, by this signal.
-    Told(ProcessSignal),
+    /// The launcher was told to end, by the signal it names.
+    Told(PairStopped),
     Nexus,
     Translator,
 }
@@ -213,13 +216,14 @@ impl Told {
     }
 
     /// Waits for the first event: a signal caught, or a child's pidfd
-    /// readable once it ends.
+    /// readable once it ends. A signal is read first of what is ready.
     async fn awaited(mut self, nexus: &OwnedFd, translator: &OwnedFd) -> Result<Ending, Failure> {
         let nexus = AsyncFd::with_interest(nexus.as_fd(), Interest::READABLE)?;
         let translator = AsyncFd::with_interest(translator.as_fd(), Interest::READABLE)?;
         tokio::select! {
-            _ = self.terminate.recv() => Ok(Ending::Told(ProcessSignal::SIGTERM)),
-            _ = self.interrupt.recv() => Ok(Ending::Told(ProcessSignal::SIGINT)),
+            biased;
+            _ = self.terminate.recv() => Ok(Ending::Told(PairStopped::Terminated)),
+            _ = self.interrupt.recv() => Ok(Ending::Told(PairStopped::Interrupted)),
             ended = nexus.readable() => ended.map(|_| Ending::Nexus).map_err(Into::into),
             ended = translator.readable() => ended.map(|_| Ending::Translator).map_err(Into::into),
         }
