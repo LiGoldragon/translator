@@ -5,6 +5,7 @@ use super::{
     LIMIT, MetaAnswer, MetaQuery, Paired, PairedNexus, PairedTranslator, TranslatorChild,
     admission, answer, ended, fixture,
 };
+use nexus_exchange::ValueRestoring;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneWriting};
 use nexus_serving::{
     Bootstrap, BootstrapReply, Bootstrapped, EmissionLane, Listening, MetaConnection, MetaServing,
@@ -15,7 +16,7 @@ use nix::sys::inotify::{AddWatchFlags, InitFlags, Inotify};
 use nix::sys::signal::{Signal as ProcessSignal, kill};
 use nix::unistd::Pid;
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
-use signal::{Framable, FrameCapacity, FrameWriting, Signalizable};
+use signal::{Framable, FrameCapacity, FrameReading, FrameWriting, Signalizable};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{ErrorKind, Read, Write};
@@ -45,6 +46,7 @@ enum ReadyOrder {
     NexusPublicLast,
     NexusEof,
     SwappedReplies,
+    Direct,
 }
 
 impl ReadyOrder {
@@ -54,6 +56,7 @@ impl ReadyOrder {
             Self::NexusPublicLast => "public",
             Self::NexusEof => "nexus-eof",
             Self::SwappedReplies => "swapped-replies",
+            Self::Direct => "direct",
         }
     }
 }
@@ -73,22 +76,24 @@ impl ReadyFixture {
         let executable = std::env::current_exe().unwrap();
         for role in ["nexus", "translator"] {
             let path = self.0.join(role);
-            // A failure case can supply its own Nexus executable.
-            if !path.exists() {
-                std::fs::write(
-                    &path,
-                    format!(
-                        "#!/bin/sh\nexport {PAIR_ROLE}={role}\nexec '{}' --exact readiness::readiness_child --nocapture\n",
-                        executable.display()
-                    ),
-                )
-                .unwrap();
-                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-            }
+            std::fs::write(
+                &path,
+                format!(
+                    "#!/bin/sh\nexport {PAIR_ROLE}={role}\nexec '{}' --exact readiness::readiness_child --ignored --nocapture\n",
+                    executable.display()
+                ),
+            )
+            .unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         let mut command = Command::new(executable);
         command
-            .args(["--exact", "readiness::readiness_launcher", "--nocapture"])
+            .args([
+                "--exact",
+                "readiness::readiness_launcher",
+                "--ignored",
+                "--nocapture",
+            ])
             .env(PAIR_ROOT, &self.0)
             .env(PAIR_ORDER, order.name());
         if let Some(address) = address {
@@ -113,10 +118,9 @@ impl Drop for ReadyFixture {
 }
 
 #[test]
+#[ignore = "subprocess entry point; the readiness scenarios run it explicitly"]
 fn readiness_launcher() {
-    let Some(root) = std::env::var_os(PAIR_ROOT).map(PathBuf::from) else {
-        return;
-    };
+    let root = PathBuf::from(std::env::var_os(PAIR_ROOT).expect("readiness launcher fixture root"));
     let place = ReadyFixture::place(&root);
     let pairing = Pairing::from_arguments(vec![
         shared_translator::encode(&place),
@@ -132,10 +136,9 @@ fn readiness_launcher() {
 }
 
 #[test]
+#[ignore = "subprocess entry point; the readiness scenarios run it explicitly"]
 fn readiness_child() {
-    let Ok(role) = std::env::var(PAIR_ROLE) else {
-        return;
-    };
+    let role = std::env::var(PAIR_ROLE).expect("readiness member fixture role");
     assert!(
         std::env::var_os(NOTIFY_SOCKET).is_none(),
         "the manager address stays in the launcher"
@@ -153,7 +156,7 @@ fn readiness_child() {
     let startup = Bootstrapped::<Bootstrap>::read(std::io::stdin().lock()).unwrap();
     nix::unistd::close(0).unwrap();
     let listeners = startup.bind_listeners::<Paired>().unwrap();
-    if order == "standalone" {
+    if order == ReadyOrder::Direct.name() {
         listeners.publish_public(listeners.stage_public().unwrap());
         remain_running();
     }
@@ -436,7 +439,7 @@ fn no_readiness_when_the_nexus_meta_bind_fails() {
 #[test]
 fn a_truncated_bootstrap_on_a_real_socket_never_publishes() {
     let fixture = ReadyFixture(fixture("short-bootstrap"));
-    let (mut socket, mut nexus, frame) = standalone_nexus(&fixture);
+    let (mut socket, mut nexus, frame) = direct_nexus(&fixture);
     socket.write_all(&frame[..frame.len() - 1]).unwrap();
     socket.shutdown(Shutdown::Write).unwrap();
     assert!(!wait_for_launcher(&mut nexus.0).success());
@@ -455,45 +458,91 @@ fn a_truncated_bootstrap_on_a_real_socket_never_publishes() {
 }
 
 #[test]
-fn a_standalone_nexus_publishes_without_writing_back_to_its_socket_stdin() {
-    let fixture = ReadyFixture(fixture("standalone-socket"));
-    let (mut socket, _nexus, frame) = standalone_nexus(&fixture);
+fn a_plain_bootstrap_socket_gets_one_nexus_reply_on_the_same_connection() {
+    let fixture = ReadyFixture(fixture("plain-socket"));
+    let (mut socket, _nexus, frame) = direct_nexus(&fixture);
     socket.write_all(&frame).unwrap();
     socket.shutdown(Shutdown::Write).unwrap();
-    assert_eq!(
-        socket.read(&mut [0]).unwrap(),
-        0,
-        "a standalone reply was sent"
+    let reply: BootstrapReply = socket
+        .read_frame(FrameCapacity::default())
+        .unwrap()
+        .restored()
+        .unwrap();
+    assert_eq!(reply, BootstrapReply::NexusListening);
+    assert_eq!(socket.read(&mut [0]).unwrap(), 0, "exactly one reply");
+    assert_both_nexus_sockets_listen(&fixture);
+}
+
+#[test]
+fn a_bootstrap_pipe_is_reported_but_the_nexus_keeps_serving() {
+    let fixture = ReadyFixture(fixture("bootstrap-pipe"));
+    let mut nexus = TranslatorChild(
+        nexus_command(&fixture)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap(),
     );
+    nexus
+        .0
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&bootstrap_frame(&fixture))
+        .unwrap();
+    await_reports(
+        &mut nexus.0,
+        &["ReplyNotSent, NexusListening", "NotConnected"],
+    );
+    assert_both_nexus_sockets_listen(&fixture);
+    assert!(nexus.0.try_wait().unwrap().is_none());
+}
+
+fn assert_both_nexus_sockets_listen(fixture: &ReadyFixture) {
     let paths = SocketPaths::<Paired>::from(&ReadyFixture::place(&fixture.0));
-    let deadline = Instant::now() + WAIT;
     for path in [&paths.meta, &paths.public] {
-        while UnixStream::connect(path).is_err() {
-            assert!(
-                Instant::now() < deadline,
-                "{} did not listen",
-                path.display()
-            );
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        UnixStream::connect(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     }
 }
 
-fn standalone_nexus(fixture: &ReadyFixture) -> (UnixStream, TranslatorChild, Vec<u8>) {
+fn direct_nexus(fixture: &ReadyFixture) -> (UnixStream, TranslatorChild, Vec<u8>) {
     let (socket, input) = UnixStream::pair().unwrap();
     socket.set_read_timeout(Some(WAIT)).unwrap();
-    let nexus = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "readiness::readiness_child", "--nocapture"])
-        .env(PAIR_ROLE, "nexus")
-        .env(PAIR_ROOT, &fixture.0)
-        .env(PAIR_ORDER, "standalone")
-        .env_remove(NOTIFY_SOCKET)
+    let nexus = nexus_command(fixture)
         .stdin(Stdio::from(OwnedFd::from(input)))
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let frame = Bootstrap {
+    (socket, TranslatorChild(nexus), bootstrap_frame(fixture))
+}
+
+fn nexus_command(fixture: &ReadyFixture) -> Command {
+    let mut command = direct_member("nexus");
+    command.env(PAIR_ROOT, &fixture.0);
+    command
+}
+
+pub(super) fn translator_command() -> Command {
+    direct_member("translator")
+}
+
+fn direct_member(role: &str) -> Command {
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args([
+            "--exact",
+            "readiness::readiness_child",
+            "--ignored",
+            "--nocapture",
+        ])
+        .env(PAIR_ROLE, role)
+        .env(PAIR_ORDER, ReadyOrder::Direct.name())
+        .env_remove(NOTIFY_SOCKET)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    command
+}
+
+fn bootstrap_frame(fixture: &ReadyFixture) -> Vec<u8> {
+    Bootstrap {
         place: ReadyFixture::place(&fixture.0),
         admission: nexus_exchange::Admission {
             frame_deadline: nexus_exchange::FrameDeadline(2000),
@@ -503,8 +552,7 @@ fn standalone_nexus(fixture: &ReadyFixture) -> (UnixStream, TranslatorChild, Vec
     .signalize()
     .unwrap()
     .framed(FrameCapacity::default())
-    .unwrap();
-    (socket, TranslatorChild(nexus), frame)
+    .unwrap()
 }
 
 #[test]

@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::time::Duration;
 
-use nexus_serving::{Bootstrap, BootstrapReading as NexusBootstrapReading};
+use nexus_serving::{Bootstrap, Bootstrapped};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::signal::{Signal as ProcessSignal, kill, killpg};
 use nix::unistd::Pid;
@@ -347,17 +347,25 @@ fn bootstrapped() {
         .and_then(|name| name.to_str())
     {
         Some("nexus") => {
-            let bootstrap =
-                Bootstrap::read_bootstrap(std::io::stdin().lock()).expect("Nexus Bootstrap");
-            ("nexus", bootstrap.place, bootstrap.admission)
+            let startup =
+                Bootstrapped::<Bootstrap>::read(std::io::stdin().lock()).expect("Nexus Bootstrap");
+            let bootstrap = startup.value();
+            (
+                "nexus",
+                bootstrap.place.clone(),
+                bootstrap.admission.clone(),
+            )
         }
         Some("translator") => {
-            let (bootstrap, _) = TranslatorBootstrap::read_standard_input()
-                .expect("Translator Bootstrap")
-                .into_parts();
+            let startup = TranslatorBootstrap::read_standard_input().expect("Translator Bootstrap");
+            let bootstrap = startup.value();
             assert_eq!(bootstrap.text_limits.node_limit.0, 64);
             assert_eq!(bootstrap.text_limits.depth_limit.0, 8);
-            ("translator", bootstrap.place, bootstrap.admission)
+            (
+                "translator",
+                bootstrap.place.clone(),
+                bootstrap.admission.clone(),
+            )
         }
         _ => return,
     };

@@ -2,10 +2,10 @@
   "git+https://github.com/LiGoldragon/datom-codec?rev=f95dddeecaddf1a2ce9314e653c68862cc575e4d#0.41.0": "1xky0rb0pp7nllvxskk3a0abm6s2fh5n1j1fxrxa1bqibvnjrw4y",
   "git+https://github.com/LiGoldragon/datom-codec?rev=f95dddeecaddf1a2ce9314e653c68862cc575e4d#datom-codec-derive@0.35.0": "1xky0rb0pp7nllvxskk3a0abm6s2fh5n1j1fxrxa1bqibvnjrw4y",
   "git+https://github.com/LiGoldragon/ethos-zero?rev=81f12a02b8aca8e3fb5d0a8a2fccb91e3be22307#52.0.3": "09j127q89x7cbjgych95p6g6aq6fgyvdc3ihqnxfnlhhgj2nya0q",
-  "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#0.19.4": "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m",
-  "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#nexus-exchange@0.13.1": "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m",
-  "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#nexus-querying@0.12.2": "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m",
-  "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#nexus-serving@0.13.8": "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m",
+  "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#0.19.4": "18vzzzy5bqxmgj06pfgsakw6ldxk8nd7wd57z5cix98riy2jriny",
+  "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#nexus-exchange@0.13.1": "18vzzzy5bqxmgj06pfgsakw6ldxk8nd7wd57z5cix98riy2jriny",
+  "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#nexus-querying@0.12.2": "18vzzzy5bqxmgj06pfgsakw6ldxk8nd7wd57z5cix98riy2jriny",
+  "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#nexus-serving@0.13.9": "18vzzzy5bqxmgj06pfgsakw6ldxk8nd7wd57z5cix98riy2jriny",
   "git+https://github.com/LiGoldragon/protos?rev=e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3#0.37.0": "0cdzr3dnm2d98scy3ycqqaschagxfh50gdzjn7yb6wvm4nldg2y0",
   "git+https://github.com/LiGoldragon/signal?rev=c495fc62b42450b0718ae24d8989c92a71c103f5#18.1.3": "0a70yj6w4rrk6szrjdis4h8vhjbrhz059azs6dcxwbs672q0a5wi"
 }

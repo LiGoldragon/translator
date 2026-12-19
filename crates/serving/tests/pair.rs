@@ -9,10 +9,12 @@
 #[path = "pair/readiness.rs"]
 mod readiness;
 
+use std::io::Read;
+use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::process::{Child, Command};
+use std::process::{Child, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -21,17 +23,18 @@ use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{
     Admission, ComponentName, ComponentTitle, FrameDeadline, Named, RetryDelay, UnixAdmission,
+    ValueRestoring,
 };
 use nexus_serving::{
-    EmissionLane, Emitting, Listeners, Listening, MetaAnswering, MetaConnection, MetaServing,
-    Reply, SocketPaths,
+    Bootstrap, BootstrapReply, BootstrapSending, Bootstrapped, EmissionLane, Emitting, Listening,
+    MetaAnswering, MetaConnection, MetaServing, Reply, SocketPaths,
 };
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
-use signal::{Contracted, Greeting};
+use signal::{Contracted, FrameCapacity, FrameReading, Greeting};
 use translator_contract::Emittable;
 use translator_serving::{
     Budgeting, Connection, ConnectionServing, DepthLimit, Endpoint, NodeLimit, TextLimits,
-    Translating, Translator, TranslatorBootstrap, TranslatorServing, ValidTextBudget,
+    Translating, Translator, TranslatorBootstrap, ValidTextBudget,
 };
 
 const LIMIT: usize = 4096;
@@ -208,7 +211,14 @@ impl Emittable for Ping {
 }
 
 fn admission() -> UnixAdmission {
-    UnixAdmission::new(Duration::from_secs(2), Duration::from_millis(5)).expect("admission")
+    UnixAdmission::try_from(&bootstrap_admission()).expect("admission")
+}
+
+fn bootstrap_admission() -> Admission {
+    Admission {
+        frame_deadline: FrameDeadline(2000),
+        retry_delay: RetryDelay(5),
+    }
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -292,8 +302,20 @@ fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscr
         .enable_all()
         .build()
         .expect("runtime");
-    let listeners =
-        Arc::new(Listeners::<Paired>::bind(&place, admission()).expect("the Nexus binds"));
+    let (mut launcher, input) = UnixStream::pair().unwrap();
+    launcher
+        .send_bootstrap(&Bootstrap {
+            place: place.clone(),
+            admission: bootstrap_admission(),
+        })
+        .unwrap();
+    let listeners = Arc::new(
+        Bootstrapped::<Bootstrap>::read(input)
+            .unwrap()
+            .bind_listeners::<Paired>()
+            .unwrap(),
+    );
+    listeners.publish_public(listeners.stage_public().unwrap());
     let nexus = Arc::new(PairedNexus::default());
     let emission_lane = Arc::new(EmissionLane::new(
         SocketPaths::<Paired>::from(&place).translator,
@@ -356,33 +378,6 @@ fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscr
     let _ = std::fs::remove_dir_all(directory);
 }
 
-const TRANSLATOR_RUNTIME: &str = "TRANSLATOR_PAIR_TEST_RUNTIME";
-
-#[test]
-fn translator_process() {
-    let Some(directory) = std::env::var_os(TRANSLATOR_RUNTIME) else {
-        return;
-    };
-    let directory = directory.into_string().expect("UTF-8 runtime");
-    let bootstrap = TranslatorBootstrap {
-        place: Place {
-            place_name: PlaceName("paired".into()),
-            runtime: Runtime(directory.clone()),
-            state: State(directory),
-        },
-        admission: Admission {
-            frame_deadline: FrameDeadline(2000),
-            retry_delay: RetryDelay(5),
-        },
-        text_limits: TextLimits {
-            node_limit: NodeLimit(64),
-            depth_limit: DepthLimit(8),
-        },
-    };
-    let Err(error) = PairedTranslator::serve(PairedTranslator, bootstrap);
-    panic!("translator stopped: {error}");
-}
-
 struct TranslatorChild(Child);
 
 impl Drop for TranslatorChild {
@@ -403,13 +398,23 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
         state: State(directory.to_string_lossy().into_owned()),
     };
     let paths = SocketPaths::<Paired>::from(&place);
+    let (mut launcher, input) = UnixStream::pair().unwrap();
     let mut translator = TranslatorChild(
-        Command::new(std::env::current_exe().expect("this binary"))
-            .args(["--exact", "translator_process"])
-            .env(TRANSLATOR_RUNTIME, &directory)
+        readiness::translator_command()
+            .stdin(Stdio::from(OwnedFd::from(input)))
             .spawn()
             .expect("translator process"),
     );
+    launcher
+        .send_bootstrap(&TranslatorBootstrap {
+            place,
+            admission: bootstrap_admission(),
+            text_limits: TextLimits {
+                node_limit: NodeLimit(64),
+                depth_limit: DepthLimit(8),
+            },
+        })
+        .unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
     while !paths.meta_translator.exists() {
         assert!(translator.0.try_wait().expect("child status").is_none());
@@ -469,6 +474,16 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
         .expect("startup")
     });
     assert_eq!(outcome, Ok(Ping::Ping));
+    launcher
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let reply: BootstrapReply = launcher
+        .read_frame(FrameCapacity::default())
+        .unwrap()
+        .restored()
+        .unwrap();
+    assert_eq!(reply, BootstrapReply::TranslatorAcknowledged);
+    assert_eq!(launcher.read(&mut [0]).unwrap(), 0, "exactly one reply");
 
     drop(translator);
     runtime.block_on(served).expect("Listening connection ends");

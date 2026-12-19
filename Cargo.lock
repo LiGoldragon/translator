@@ -275,7 +275,7 @@ dependencies = [
 [[package]]
 name = "nexus"
 version = "0.19.4"
-source = "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#734c78a3cf07076af1af7122bd92108493e7949c"
+source = "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#3badd3e1272c902120d1646e7624a3e62994848c"
 dependencies = [
  "ethos-zero",
  "futures-util",
@@ -288,7 +288,7 @@ dependencies = [
 [[package]]
 name = "nexus-exchange"
 version = "0.13.1"
-source = "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#734c78a3cf07076af1af7122bd92108493e7949c"
+source = "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#3badd3e1272c902120d1646e7624a3e62994848c"
 dependencies = [
  "datom-codec",
  "protos",
@@ -300,7 +300,7 @@ dependencies = [
 [[package]]
 name = "nexus-querying"
 version = "0.12.2"
-source = "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#734c78a3cf07076af1af7122bd92108493e7949c"
+source = "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#3badd3e1272c902120d1646e7624a3e62994848c"
 dependencies = [
  "nexus-exchange",
  "rkyv",
@@ -309,8 +309,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-serving"
-version = "0.13.8"
-source = "git+https://github.com/LiGoldragon/nexus?rev=734c78a3cf07076af1af7122bd92108493e7949c#734c78a3cf07076af1af7122bd92108493e7949c"
+version = "0.13.9"
+source = "git+https://github.com/LiGoldragon/nexus?rev=3badd3e1272c902120d1646e7624a3e62994848c#3badd3e1272c902120d1646e7624a3e62994848c"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -318,7 +318,6 @@ dependencies = [
  "nexus",
  "nexus-exchange",
  "rkyv",
- "rustix",
  "signal",
  "tokio",
  "translator",
@@ -632,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "translator-client"
-version = "0.10.4"
+version = "0.10.5"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -644,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "translator-contract"
-version = "0.7.4"
+version = "0.7.5"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -657,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "translator-serving"
-version = "0.15.7"
+version = "0.15.8"
 dependencies = [
  "datom-codec",
  "futures-channel",

@@ -145,9 +145,8 @@ impl Pairing {
         let admission = UnixAdmission::try_from(&self.admission)
             .map_err(|detail| io::Error::new(io::ErrorKind::InvalidInput, detail))?;
         let _entered = runtime.enter();
-        let (mut nexus, mut nexus_channel, nexus_input) =
-            spawn_pair_member(self.nexus_executable.0.as_ref())?;
-        let (mut translator, mut translator_channel, translator_input) =
+        let (mut nexus, mut nexus_channel) = spawn_pair_member(self.nexus_executable.0.as_ref())?;
+        let (mut translator, mut translator_channel) =
             match spawn_pair_member(self.translator_executable.0.as_ref()) {
                 Ok(member) => member,
                 Err(error) => {
@@ -156,24 +155,17 @@ impl Pairing {
                 }
             };
         let bootstrapped = (|| -> Result<(), Failure> {
-            nexus_channel.send_bootstrap(
-                &nexus_input,
-                &Bootstrap {
-                    place: self.place.clone(),
-                    admission: self.admission.clone(),
-                },
-            )?;
-            translator_channel.send_bootstrap(
-                &translator_input,
-                &TranslatorBootstrap {
-                    place: self.place.clone(),
-                    admission: self.admission.clone(),
-                    text_limits: self.text_limits.clone(),
-                },
-            )?;
+            nexus_channel.send_bootstrap(&Bootstrap {
+                place: self.place.clone(),
+                admission: self.admission.clone(),
+            })?;
+            translator_channel.send_bootstrap(&TranslatorBootstrap {
+                place: self.place.clone(),
+                admission: self.admission.clone(),
+                text_limits: self.text_limits.clone(),
+            })?;
             Ok(())
         })();
-        drop((nexus_input, translator_input));
         if let Err(error) = bootstrapped {
             nexus.stop(&runtime);
             translator.stop(&runtime);
@@ -209,12 +201,12 @@ impl Pairing {
 /// Tie the process to the launcher before it can read a Bootstrap or open
 /// a Matrix. A pipe would depend on the child being running and watching it;
 /// this also ends a blocked or stopped child if the launcher is killed.
-fn spawn_pair_member(executable: &OsStr) -> io::Result<(Child, UnixStream, UnixStream)> {
+fn spawn_pair_member(executable: &OsStr) -> io::Result<(Child, UnixStream)> {
     let (launcher_channel, bootstrap_channel) = UnixStream::pair()?;
     let launcher = getpid();
     let mut command = Command::new(executable);
     command
-        .stdin(Stdio::from(OwnedFd::from(bootstrap_channel.try_clone()?)))
+        .stdin(Stdio::from(OwnedFd::from(bootstrap_channel)))
         .env_remove(NOTIFY_SOCKET);
     // SAFETY: the post-fork closure calls only the Linux parent-death prctl
     // and getppid via nix, and converts errno without allocating. It takes
@@ -231,7 +223,7 @@ fn spawn_pair_member(executable: &OsStr) -> io::Result<(Child, UnixStream, UnixS
         });
     }
     let child = command.spawn()?;
-    Ok((child, launcher_channel, bootstrap_channel))
+    Ok((child, launcher_channel))
 }
 
 /// What ended the pair's run.

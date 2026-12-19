@@ -10,7 +10,7 @@ use std::sync::Arc;
 use nexus::{MetaQuery, MetaResponse};
 use nexus_exchange::{AdmissionAccess, Named, RetryingAccept, UnixAdmission};
 use nexus_querying::{Patience, Querying};
-use nexus_serving::{BootstrapReturn, OwnedListener, SocketBinding, SocketPaths};
+use nexus_serving::{OwnedListener, SocketBinding, SocketPaths};
 use shared_translator::placement::Place;
 use signal::{Delivery, FrameCapacity};
 
@@ -38,7 +38,8 @@ where
         translator: Self,
         startup: Startup,
     ) -> Result<Infallible, TranslatorError> {
-        let (bootstrap, launcher) = startup.into().into_parts();
+        let startup = startup.into();
+        let bootstrap = startup.value();
         let admission = UnixAdmission::try_from(&bootstrap.admission)
             .map_err(|message| TranslatorError::Signal(message.into()))?;
         let budget = ValidTextBudget::try_from(&bootstrap.text_limits)
@@ -48,7 +49,7 @@ where
         let meta = OwnedListener::bind(paths.meta_translator).map_err(TranslatorError::Io)?;
         let listening = Listening {
             translator: Arc::new(translator),
-            place: Arc::new(bootstrap.place),
+            place: Arc::new(bootstrap.place.clone()),
             admission,
             budget,
         };
@@ -61,7 +62,7 @@ where
         });
         std::thread::spawn(move || {
             let Err(error) =
-                announce::<T::MetaInput, T::MetaOutput>(&paths.meta, admission, launcher);
+                announce::<T::MetaInput, T::MetaOutput>(&paths.meta, admission, startup);
             let title = T::Component::title().0;
             eprintln!("{title} translator readiness exchange failed: {error}");
             std::process::exit(1);
@@ -76,11 +77,12 @@ where
 fn announce<Input, Output>(
     socket: &Path,
     admission: UnixAdmission,
-    mut launcher: Option<BootstrapReturn>,
+    startup: TranslatorStartup,
 ) -> Result<Infallible, TranslatorError>
 where
     MetaQuery<Input, Output>: NexusCalling<MetaResponse<Output>>,
 {
+    let mut startup = Some(startup);
     loop {
         let stream = match UnixStream::connect(socket) {
             Ok(stream) => stream,
@@ -108,8 +110,8 @@ where
                 "Listening was not acknowledged".into(),
             ));
         }
-        if let Some(reply) = launcher.take() {
-            reply.translator_acknowledged();
+        if let Some(started) = startup.take() {
+            started.translator_acknowledged();
         }
         if exchange.delivery()?.is_some() {
             return Err(TranslatorError::Signal(

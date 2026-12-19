@@ -101,14 +101,15 @@ ends, and the kernel ends both children if the launcher is killed.
 
 For a paired systemd unit, run the launcher as the main process with
 `Type=notify` and `NotifyAccess=main`. The launcher alone reads
-`NOTIFY_SOCKET`; its children do not inherit it. On each bootstrap channel
-it attaches a return capability and expects one typed Signal frame:
+`NOTIFY_SOCKET`; its children do not inherit it. It sends just the
+bootstrap frame on each channel and expects one typed Signal reply there:
 `NexusListening` when the Nexus publishes public, and
 `TranslatorAcknowledged` after both translator sockets bind and the Nexus
 acknowledges Listening. The launcher sends `READY=1` once only after both
 replies match. Missing or unusable manager addresses and bad member replies
-are reported without stopping the pair. Without the explicit capability,
-members send no bootstrap reply.
+are reported without stopping the pair. No mark requests the reply.
+If a member receives its bootstrap on a file or pipe, it reports that
+it could not reply and continues starting.
 
 A dependent service can order itself after the notify unit and dial once.
 The receiver that waits for the launcher datagram is a test fixture, not a

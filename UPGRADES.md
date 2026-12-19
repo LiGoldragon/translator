@@ -1,5 +1,14 @@
 # Upgrades
 
+## serving 0.15.8, client 0.10.5, contract 0.7.5 — markless Bootstrap
+
+Build the pair against Nexus serving 0.13.9. The launcher sends the same
+bootstrap frames, without passing an ancillary descriptor. Both members
+answer on the connection that sent their frame. For direct calls to
+`TranslatorServing::serve`, pass the startup obtained by reading the
+bootstrap, not a constructed `TranslatorBootstrap`. The client and contract
+move only to keep the shared Nexus pin uniform.
+
 ## serving 0.15.7, client 0.10.4, contract 0.7.4 — raw Signal and shared meta wire
 
 Name each Signal's input and output in `Translating`, along with the emission.
