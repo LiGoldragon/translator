@@ -1,6 +1,8 @@
 //! The frame a translator is started with.
 
-use nexus_serving::{BootstrapReturn, Bootstrapped};
+#[cfg(feature = "text")]
+use nexus_serving::BootstrapReturn;
+use nexus_serving::Bootstrapped;
 
 use crate::error::TranslatorError;
 pub use crate::generated::BootstrapReading;
@@ -31,6 +33,7 @@ impl From<&TranslatorBootstrap> for TranslatorStartup {
     }
 }
 
+#[cfg(feature = "text")]
 impl TranslatorStartup {
     pub(crate) fn into_parts(self) -> (TranslatorBootstrap, Option<BootstrapReturn>) {
         match self {
