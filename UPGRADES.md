@@ -1,5 +1,32 @@
 # Upgrades
 
+## translator 0.14.3 — the admission loses its frame capacity
+
+`unix::Admission` is two times: the frame deadline and the retry delay. Every
+frame a Nexus or its translator admits is bounded by signal's own
+`MAXIMUM_SIGNAL_BYTES` (Notion nexus 1.8.0, "The bounds of serving"), so the
+Admission no longer carries a capacity of its own. A revision: no Matrix
+format changes. Ethos Zero stays at 52.0.1 (ffd49c2); signal stays at 18.1.1.
+
+- Gone: `Admission::frame_capacity` (a field) and `AdmissionAccess::frame_capacity`
+  (a trait method, removed from `unix.ethos` and from `generated/unix.rs`, which
+  is regenerated), with the capacity check that refused a capacity outside
+  `HEADER_BYTES..=MAXIMUM_SIGNAL_BYTES`. The root's own code never read the
+  capacity; the frame functions keep their `limit` argument, checked against
+  signal's maximum as before.
+- `unix::Admission::new(deadline, retry_delay)` takes two arguments, where it
+  took `(deadline, frame_capacity, retry_delay)`; it still refuses a zero or
+  unrepresentable time.
+- Digests: none moves. `AdmissionAccess` is a trait, and `unix.ethos`
+  declares no type, so the generation holds no digest.
+
+Which commit a consumer pins: the commit that carries this entry, for the root
+crate `translator` 0.14.3.
+
+To upgrade, repin translator 0.14.3; drop the capacity argument from each
+`unix::Admission::new` call, and read frames within
+`signal::MAXIMUM_SIGNAL_BYTES` where `frame_capacity()` was read.
+
 ## translator 0.14.2 — the root on Signal 18.1.1
 
 The root crate `translator` takes signal 18.1.1 (646e2a6, branch

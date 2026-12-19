@@ -1,6 +1,6 @@
 [package]
 name = "translator"
-version = "0.14.2"
+version = "0.14.3"
 rust-version = "1.89"
 edition = "2021"
 license = "MIT OR Apache-2.0"

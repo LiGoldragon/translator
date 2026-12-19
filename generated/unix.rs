@@ -10,6 +10,5 @@ extern crate alloc;
 #[rustfmt::skip]
 pub trait AdmissionAccess {
     fn deadline(&self) -> std::time::Duration;
-    fn frame_capacity(&self) -> core::primitive::usize;
     fn retry_delay(&self) -> std::time::Duration;
 }

@@ -152,14 +152,14 @@ fn accept_retries_only_recoverable_failures() {
 
 #[test]
 fn admission_is_constructed_once_and_read_through_its_access_kind() {
-    let admission = Admission::new(Duration::from_millis(7), 64, Duration::from_millis(3)).unwrap();
+    let admission = Admission::new(Duration::from_millis(7), Duration::from_millis(3)).unwrap();
     assert_eq!(admission.deadline(), Duration::from_millis(7));
-    assert_eq!(admission.frame_capacity(), 64);
     assert_eq!(admission.retry_delay(), Duration::from_millis(3));
 
-    assert!(Admission::new(Duration::ZERO, 64, Duration::from_millis(3)).is_err());
-    assert!(Admission::new(Duration::from_millis(7), 1, Duration::from_millis(3)).is_err());
-    assert!(Admission::new(Duration::from_millis(7), 64, Duration::ZERO).is_err());
+    assert!(Admission::new(Duration::ZERO, Duration::from_millis(3)).is_err());
+    assert!(Admission::new(Duration::from_millis(7), Duration::ZERO).is_err());
+    assert!(Admission::new(Duration::MAX, Duration::from_millis(3)).is_err());
+    assert!(Admission::new(Duration::from_millis(7), Duration::MAX).is_err());
 }
 
 #[test]

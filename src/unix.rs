@@ -299,7 +299,6 @@ mod tests {
 #[derive(Clone, Copy, Debug)]
 pub struct Admission {
     deadline: Duration,
-    frame_capacity: usize,
     retry_delay: Duration,
 }
 
@@ -307,31 +306,21 @@ impl AdmissionAccess for Admission {
     fn deadline(&self) -> Duration {
         self.deadline
     }
-    fn frame_capacity(&self) -> usize {
-        self.frame_capacity
-    }
     fn retry_delay(&self) -> Duration {
         self.retry_delay
     }
 }
 
 impl Admission {
-    pub fn new(
-        deadline: Duration,
-        frame_capacity: usize,
-        retry_delay: Duration,
-    ) -> Result<Self, &'static str> {
+    pub fn new(deadline: Duration, retry_delay: Duration) -> Result<Self, &'static str> {
         if deadline.is_zero() || Instant::now().checked_add(deadline).is_none() {
             return Err("frame deadline must be positive and representable");
         }
-        validate_limit(frame_capacity)
-            .map_err(|_| "frame capacity is outside the shared wire bound")?;
         if retry_delay.is_zero() || Instant::now().checked_add(retry_delay).is_none() {
             return Err("retry delay must be positive and representable");
         }
         Ok(Self {
             deadline,
-            frame_capacity,
             retry_delay,
         })
     }

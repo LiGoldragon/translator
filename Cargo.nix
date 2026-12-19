@@ -1305,7 +1305,7 @@ rec {
       };
       "translator" = rec {
         crateName = "translator";
-        version = "0.14.2";
+        version = "0.14.3";
         edition = "2021";
         crateBin = [
           {
