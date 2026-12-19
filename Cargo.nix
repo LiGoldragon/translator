@@ -111,6 +111,122 @@ rec {
     #   inject test dependencies into the build
 
     crates = {
+      "anstream" = rec {
+        crateName = "anstream";
+        version = "1.0.1";
+        edition = "2021";
+        sha256 = "1sw8y7arvc7fhn770i2b1x53pkp25y50gwayl7h135k2jk79gh45";
+        dependencies = [
+          {
+            name = "anstyle";
+            packageId = "anstyle";
+          }
+          {
+            name = "anstyle-parse";
+            packageId = "anstyle-parse";
+          }
+          {
+            name = "anstyle-query";
+            packageId = "anstyle-query";
+            optional = true;
+          }
+          {
+            name = "anstyle-wincon";
+            packageId = "anstyle-wincon";
+            optional = true;
+            target = { target, features }: (target."windows" or false);
+          }
+          {
+            name = "colorchoice";
+            packageId = "colorchoice";
+          }
+          {
+            name = "is_terminal_polyfill";
+            packageId = "is_terminal_polyfill";
+          }
+          {
+            name = "utf8parse";
+            packageId = "utf8parse";
+          }
+        ];
+        features = {
+          "auto" = [ "dep:anstyle-query" ];
+          "default" = [ "auto" "wincon" ];
+          "wincon" = [ "dep:anstyle-wincon" ];
+        };
+        resolvedDefaultFeatures = [ "auto" "default" "wincon" ];
+      };
+      "anstyle" = rec {
+        crateName = "anstyle";
+        version = "1.0.15";
+        edition = "2021";
+        sha256 = "1mxkpqqgz4ww5222pnsjlai5l3grq8jz87z5fdwfyarm9cs9wykc";
+        features = {
+          "default" = [ "std" ];
+        };
+        resolvedDefaultFeatures = [ "default" "std" ];
+      };
+      "anstyle-parse" = rec {
+        crateName = "anstyle-parse";
+        version = "1.0.1";
+        edition = "2021";
+        sha256 = "1h8d9p3zc6f1g9qzlx3nycn27ml1riag87fwgap4m2qqs8iilmx0";
+        libName = "anstyle_parse";
+        dependencies = [
+          {
+            name = "utf8parse";
+            packageId = "utf8parse";
+            optional = true;
+          }
+        ];
+        features = {
+          "core" = [ "dep:arrayvec" ];
+          "default" = [ "utf8" ];
+          "utf8" = [ "dep:utf8parse" ];
+        };
+        resolvedDefaultFeatures = [ "default" "utf8" ];
+      };
+      "anstyle-query" = rec {
+        crateName = "anstyle-query";
+        version = "1.1.6";
+        edition = "2021";
+        sha256 = "0zxaxk176y1nhqgpdlinrpmr1s05jq33pcs7qiwciagz0nfwz9bn";
+        libName = "anstyle_query";
+        dependencies = [
+          {
+            name = "windows-sys";
+            packageId = "windows-sys";
+            target = { target, features }: (target."windows" or false);
+            features = [ "Win32_System_Console" "Win32_Foundation" ];
+          }
+        ];
+
+      };
+      "anstyle-wincon" = rec {
+        crateName = "anstyle-wincon";
+        version = "3.0.12";
+        edition = "2021";
+        sha256 = "08a2hgf1c3xlj2lrs0lyjrnfgwcgml1dmm497n1fyk6qnb0h0b9c";
+        libName = "anstyle_wincon";
+        dependencies = [
+          {
+            name = "anstyle";
+            packageId = "anstyle";
+          }
+          {
+            name = "once_cell_polyfill";
+            packageId = "once_cell_polyfill";
+            target = { target, features }: (target."windows" or false);
+          }
+          {
+            name = "windows-sys";
+            packageId = "windows-sys";
+            target = { target, features }: (target."windows" or false);
+            features = [ "Win32_System_Console" "Win32_Foundation" ];
+          }
+        ];
+
+      };
       "autocfg" = rec {
         crateName = "autocfg";
         version = "1.5.1";
@@ -259,6 +375,133 @@ rec {
         ];
 
       };
+      "clap" = rec {
+        crateName = "clap";
+        version = "4.6.7";
+        edition = "2024";
+        crateBin = [];
+        sha256 = "0il98y2rfw75984ck59znd4n592p07bxz8yy3a9blddb02rpd25a";
+        dependencies = [
+          {
+            name = "clap_builder";
+            packageId = "clap_builder";
+            usesDefaultFeatures = false;
+          }
+          {
+            name = "clap_derive";
+            packageId = "clap_derive";
+            optional = true;
+          }
+        ];
+        features = {
+          "cargo" = [ "clap_builder/cargo" ];
+          "color" = [ "clap_builder/color" ];
+          "debug" = [ "clap_builder/debug" "clap_derive?/debug" ];
+          "default" = [ "std" "color" "help" "usage" "error-context" "suggestions" ];
+          "deprecated" = [ "clap_builder/deprecated" "clap_derive?/deprecated" ];
+          "derive" = [ "dep:clap_derive" ];
+          "env" = [ "clap_builder/env" ];
+          "error-context" = [ "clap_builder/error-context" ];
+          "help" = [ "clap_builder/help" ];
+          "std" = [ "clap_builder/std" ];
+          "string" = [ "clap_builder/string" ];
+          "suggestions" = [ "clap_builder/suggestions" ];
+          "unicode" = [ "clap_builder/unicode" ];
+          "unstable-doc" = [ "clap_builder/unstable-doc" "derive" ];
+          "unstable-ext" = [ "clap_builder/unstable-ext" ];
+          "unstable-markdown" = [ "clap_derive/unstable-markdown" ];
+          "unstable-styles" = [ "clap_builder/unstable-styles" ];
+          "unstable-v5" = [ "clap_builder/unstable-v5" "clap_derive?/unstable-v5" "deprecated" ];
+          "usage" = [ "clap_builder/usage" ];
+          "wrap_help" = [ "clap_builder/wrap_help" ];
+        };
+        resolvedDefaultFeatures = [ "color" "default" "derive" "error-context" "help" "std" "suggestions" "usage" ];
+      };
+      "clap_builder" = rec {
+        crateName = "clap_builder";
+        version = "4.6.7";
+        edition = "2024";
+        sha256 = "0kbhai5rv1vj9r4np52g2b9fmhvy3y82digs9v40c57bgbxrf1zc";
+        dependencies = [
+          {
+            name = "anstream";
+            packageId = "anstream";
+            optional = true;
+          }
+          {
+            name = "anstyle";
+            packageId = "anstyle";
+          }
+          {
+            name = "clap_lex";
+            packageId = "clap_lex";
+          }
+          {
+            name = "strsim";
+            packageId = "strsim";
+            optional = true;
+          }
+        ];
+        features = {
+          "color" = [ "dep:anstream" ];
+          "debug" = [ "dep:backtrace" ];
+          "default" = [ "std" "color" "help" "usage" "error-context" "suggestions" ];
+          "std" = [ "anstyle/std" ];
+          "suggestions" = [ "dep:strsim" "error-context" ];
+          "unicode" = [ "dep:unicode-width" "dep:unicase" ];
+          "unstable-doc" = [ "cargo" "wrap_help" "env" "unicode" "string" "unstable-ext" ];
+          "unstable-styles" = [ "color" ];
+          "unstable-v5" = [ "deprecated" ];
+          "wrap_help" = [ "help" "dep:terminal_size" ];
+        };
+        resolvedDefaultFeatures = [ "color" "error-context" "help" "std" "suggestions" "usage" ];
+      };
+      "clap_derive" = rec {
+        crateName = "clap_derive";
+        version = "4.6.7";
+        edition = "2024";
+        sha256 = "1q36bgbkfb9rdz7jcvd0ffv0wwlyw0lg3z6iwdcybm0mjjvm3izr";
+        procMacro = true;
+        dependencies = [
+          {
+            name = "heck";
+            packageId = "heck";
+          }
+          {
+            name = "proc-macro2";
+            packageId = "proc-macro2";
+          }
+          {
+            name = "quote";
+            packageId = "quote";
+          }
+          {
+            name = "syn";
+            packageId = "syn 3.0.5";
+            features = [ "full" ];
+          }
+        ];
+        features = {
+          "raw-deprecated" = [ "deprecated" ];
+          "unstable-markdown" = [ "dep:pulldown-cmark" "dep:anstyle" ];
+          "unstable-v5" = [ "deprecated" ];
+        };
+        resolvedDefaultFeatures = [ "default" ];
+      };
+      "clap_lex" = rec {
+        crateName = "clap_lex";
+        version = "1.1.2";
+        edition = "2024";
+        sha256 = "0y9asv286gc92n02i11f5h15h91ljizjx4cz3j5dz8dkfqw1p4p0";
+
+      };
+      "colorchoice" = rec {
+        crateName = "colorchoice";
+        version = "1.0.6";
+        edition = "2021";
+        sha256 = "13inlk6l128nw8r0426fhhqjdg88vjcq53y0z9p5pj1lhjai2zwg";
+
+      };
       "datom-codec" = rec {
         crateName = "datom-codec";
         version = "0.41.0";
@@ -369,6 +612,16 @@ rec {
           "std" = [ "libc/std" ];
         };
         resolvedDefaultFeatures = [ "default" "std" ];
+      };
+      "escape8259" = rec {
+        crateName = "escape8259";
+        version = "0.5.4";
+        edition = "2018";
+        sha256 = "1mpavc68la10qnapcjj4k1s18h92300idx6l77jmvzc200qhs7wz";
+        authors = [
+          "Eric Seppanen <eds@reric.net>"
+        ];
+
       };
       "ethos-zero" = rec {
         crateName = "ethos-zero";
@@ -645,6 +898,13 @@ rec {
           "serde" = [ "dep:serde_core" "dep:serde" ];
         };
       };
+      "heck" = rec {
+        crateName = "heck";
+        version = "0.5.0";
+        edition = "2021";
+        sha256 = "1sjmpsdl8czyh9ywl3qcsfsq9a307dg4ni2vnlwgnzzqhc4y0113";
+
+      };
       "indexmap" = rec {
         crateName = "indexmap";
         version = "2.14.2";
@@ -672,6 +932,15 @@ rec {
           "sval" = [ "dep:sval" ];
         };
         resolvedDefaultFeatures = [ "std" ];
+      };
+      "is_terminal_polyfill" = rec {
+        crateName = "is_terminal_polyfill";
+        version = "1.70.2";
+        edition = "2021";
+        sha256 = "15anlc47sbz0jfs9q8fhwf0h3vs2w4imc030shdnq54sny5i7jx6";
+        features = {
+        };
+        resolvedDefaultFeatures = [ "default" ];
       };
       "js-sys" = rec {
         crateName = "js-sys";
@@ -718,6 +987,36 @@ rec {
           "use_std" = [ "std" ];
         };
         resolvedDefaultFeatures = [ "default" "extra_traits" "std" ];
+      };
+      "libtest-mimic" = rec {
+        crateName = "libtest-mimic";
+        version = "0.8.2";
+        edition = "2021";
+        sha256 = "0cvzzpwz5bsadb6578xcddf1brcq8b1xfd7qmw2fbrmdy03bmrhl";
+        libName = "libtest_mimic";
+        authors = [
+          "Lukas Kalbertodt <lukas.kalbertodt@gmail.com>"
+        ];
+        dependencies = [
+          {
+            name = "anstream";
+            packageId = "anstream";
+          }
+          {
+            name = "anstyle";
+            packageId = "anstyle";
+          }
+          {
+            name = "clap";
+            packageId = "clap";
+            features = [ "derive" ];
+          }
+          {
+            name = "escape8259";
+            packageId = "escape8259";
+          }
+        ];
+
       };
       "linux-raw-sys" = rec {
         crateName = "linux-raw-sys";
@@ -889,8 +1188,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "f2acca9846870c08e7f10f5dd71b1a753fbe924a";
-          sha256 = "0ph86cpxa18inj69v7cpbsm3ldwmkaxlsviqsaskkxbk4km8pswr";
+          rev = "fceee694cea8d1c272542d7638c0c067448ee014";
+          sha256 = "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j";
         };
         dependencies = [
           {
@@ -950,13 +1249,13 @@ rec {
       };
       "nexus-exchange" = rec {
         crateName = "nexus-exchange";
-        version = "0.13.1";
+        version = "0.13.2";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "f2acca9846870c08e7f10f5dd71b1a753fbe924a";
-          sha256 = "0ph86cpxa18inj69v7cpbsm3ldwmkaxlsviqsaskkxbk4km8pswr";
+          rev = "fceee694cea8d1c272542d7638c0c067448ee014";
+          sha256 = "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j";
         };
         libName = "nexus_exchange";
         dependencies = [
@@ -982,6 +1281,13 @@ rec {
             usesDefaultFeatures = false;
           }
           {
+            name = "tokio";
+            packageId = "tokio";
+            optional = true;
+            usesDefaultFeatures = false;
+            features = [ "io-util" "time" ];
+          }
+          {
             name = "translator";
             packageId = "translator";
             rename = "shared-translator";
@@ -990,19 +1296,20 @@ rec {
           }
         ];
         features = {
+          "asynchronous" = [ "dep:tokio" ];
           "datom" = [ "dep:datom-codec" "dep:protos" "signal/datom" "shared-translator/datom" ];
         };
-        resolvedDefaultFeatures = [ "datom" "default" ];
+        resolvedDefaultFeatures = [ "asynchronous" "datom" "default" ];
       };
       "nexus-querying" = rec {
         crateName = "nexus-querying";
-        version = "0.12.2";
+        version = "0.12.3";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "f2acca9846870c08e7f10f5dd71b1a753fbe924a";
-          sha256 = "0ph86cpxa18inj69v7cpbsm3ldwmkaxlsviqsaskkxbk4km8pswr";
+          rev = "fceee694cea8d1c272542d7638c0c067448ee014";
+          sha256 = "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j";
         };
         libName = "nexus_querying";
         dependencies = [
@@ -1022,17 +1329,19 @@ rec {
             usesDefaultFeatures = false;
           }
         ];
-
+        features = {
+          "asynchronous" = [ "nexus-exchange/asynchronous" ];
+        };
       };
       "nexus-serving" = rec {
         crateName = "nexus-serving";
-        version = "0.13.12";
+        version = "0.13.14";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "f2acca9846870c08e7f10f5dd71b1a753fbe924a";
-          sha256 = "0ph86cpxa18inj69v7cpbsm3ldwmkaxlsviqsaskkxbk4km8pswr";
+          rev = "fceee694cea8d1c272542d7638c0c067448ee014";
+          sha256 = "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j";
         };
         libName = "nexus_serving";
         dependencies = [
@@ -1054,10 +1363,6 @@ rec {
             features = [ "std" "async-await-macro" "channel" "io" "sink" ];
           }
           {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
             name = "mio";
             packageId = "mio";
             features = [ "log" "net" ];
@@ -1069,6 +1374,7 @@ rec {
           {
             name = "nexus-exchange";
             packageId = "nexus-exchange";
+            features = [ "asynchronous" ];
           }
           {
             name = "protos";
@@ -1183,6 +1489,15 @@ rec {
           "portable-atomic" = [ "dep:portable-atomic" ];
           "std" = [ "alloc" ];
         };
+      };
+      "once_cell_polyfill" = rec {
+        crateName = "once_cell_polyfill";
+        version = "1.70.2";
+        edition = "2021";
+        sha256 = "1zmla628f0sk3fhjdjqzgxhalr2xrfna958s632z65bjsfv8ljrq";
+        features = {
+        };
+        resolvedDefaultFeatures = [ "default" ];
       };
       "pin-project-lite" = rec {
         crateName = "pin-project-lite";
@@ -1762,6 +2077,17 @@ rec {
         };
         resolvedDefaultFeatures = [ "all" ];
       };
+      "strsim" = rec {
+        crateName = "strsim";
+        version = "0.11.1";
+        edition = "2015";
+        sha256 = "0kzvqlw8hxqb7y598w1s0hxlnmi84sg5vsipp3yg5na5d1rvba3x";
+        authors = [
+          "Danny Guo <danny@dannyguo.com>"
+          "maxbachmann <oss@maxbachmann.de>"
+        ];
+
+      };
       "syn 2.0.119" = rec {
         crateName = "syn";
         version = "2.0.119";
@@ -2173,7 +2499,7 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.10.6";
+        version = "0.10.7";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
@@ -2219,7 +2545,7 @@ rec {
       };
       "translator-contract" = rec {
         crateName = "translator-contract";
-        version = "0.7.6";
+        version = "0.7.7";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/contract; };
         libName = "translator_contract";
@@ -2271,7 +2597,7 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.15.9";
+        version = "0.15.10";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";
@@ -2353,6 +2679,10 @@ rec {
             usesDefaultFeatures = false;
           }
           {
+            name = "libtest-mimic";
+            packageId = "libtest-mimic";
+          }
+          {
             name = "nix";
             packageId = "nix";
             features = [ "inotify" ];
@@ -2389,6 +2719,19 @@ rec {
           "David Tolnay <dtolnay@gmail.com>"
         ];
 
+      };
+      "utf8parse" = rec {
+        crateName = "utf8parse";
+        version = "0.2.2";
+        edition = "2018";
+        sha256 = "088807qwjq46azicqwbhlmzwrbkz7l4hpw43sdkdyyk524vdxaq6";
+        authors = [
+          "Joe Wilm <joe@jwilm.com>"
+          "Christian Duerr <contact@christianduerr.com>"
+        ];
+        features = {
+        };
+        resolvedDefaultFeatures = [ "default" ];
       };
       "uuid" = rec {
         crateName = "uuid";

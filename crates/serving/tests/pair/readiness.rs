@@ -3,23 +3,24 @@
 
 use super::{
     Configuration, LIMIT, MetaAnswer, MetaQuery, Paired, PairedNexus, PairedTranslator,
-    TranslatorChild, admission, answer, compile_matrix, ended, fixture,
+    TranslatorChild, admission, answer, bootstrap_admission, compile_matrix, ended, fixture,
+    start_nexus,
 };
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneWriting};
 use nexus_exchange::{ExchangeError, ValueRestoring};
 use nexus_serving::{
-    Bootstrap, BootstrapReply, Bootstrapped, EmissionLane, Listening, MetaConnection, MetaServing,
-    SocketPaths,
+    Bootstrap, BootstrapMember, BootstrapReplyRestoring, BootstrapSending, Bootstrapped,
+    EmissionLane, Listening, MetaConnection, MetaServing, SocketPaths,
 };
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::inotify::{AddWatchFlags, InitFlags, Inotify};
 use nix::sys::signal::{Signal as ProcessSignal, kill};
 use nix::unistd::Pid;
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
-use signal::{Framable, FrameCapacity, FrameReading, FrameWriting, Signalizable};
+use signal::{Framable, FrameCapacity, FrameReading, Signalizable};
 use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
-use std::io::{ErrorKind, Read, Seek, Write};
+use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::net::Shutdown;
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::linux::net::SocketAddrExt;
@@ -29,8 +30,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use translator_serving::{
-    NOTIFY_SOCKET, PairReading, PairRunning, Pairing, READY_DATAGRAM, TranslatorBootstrap,
-    TranslatorRunning,
+    DepthLimit, NOTIFY_SOCKET, NodeLimit, PairReading, PairRunning, Pairing, READY_DATAGRAM,
+    TextLimits, TranslatorBootstrap, TranslatorRunning,
 };
 
 const PAIR_ROOT: &str = "TEST_READY_PAIR_ROOT";
@@ -49,6 +50,21 @@ enum ReadyOrder {
 }
 
 impl ReadyOrder {
+    fn from_environment() -> Self {
+        let name = std::env::var(PAIR_ORDER).expect("fixture order");
+        [
+            Self::AcknowledgedLast,
+            Self::NexusBindHeld,
+            Self::NexusEof,
+            Self::SwappedReplies,
+            Self::Direct,
+            Self::DropUntold,
+        ]
+        .into_iter()
+        .find(|order| order.name() == name)
+        .expect("defined fixture order")
+    }
+
     fn name(self) -> &'static str {
         match self {
             Self::AcknowledgedLast => "ack",
@@ -58,6 +74,49 @@ impl ReadyOrder {
             Self::Direct => "direct",
             Self::DropUntold => "drop-untold",
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum FixtureExecutable {
+    Launcher,
+    Member(BootstrapMember),
+}
+
+impl FixtureExecutable {
+    const ROLES: [Self; 3] = [
+        Self::Launcher,
+        Self::Member(BootstrapMember::Nexus),
+        Self::Member(BootstrapMember::Translator),
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Launcher => "pair-fixture-launcher",
+            Self::Member(BootstrapMember::Nexus) => "pair-fixture-nexus",
+            Self::Member(BootstrapMember::Translator) => "pair-fixture-translator",
+        }
+    }
+
+    fn path(self, directory: &Path) -> PathBuf {
+        directory.join(self.name())
+    }
+
+    fn link(self, directory: &Path) -> PathBuf {
+        let target = self.path(directory);
+        std::os::unix::fs::symlink(std::env::current_exe().unwrap(), &target).unwrap();
+        target
+    }
+
+    fn command(self, directory: &Path, order: ReadyOrder) -> Command {
+        let mut command = Command::new(self.link(directory));
+        command
+            .env(PAIR_ROOT, directory)
+            .env(PAIR_ORDER, order.name())
+            .env_remove(NOTIFY_SOCKET)
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        command
     }
 }
 
@@ -73,28 +132,15 @@ impl ReadyFixture {
     }
 
     fn launch(&self, address: Option<&OsStr>, order: ReadyOrder) -> TranslatorChild {
-        let executable = std::env::current_exe().unwrap();
         compile_matrix(&Self::place(&self.0));
-        for role in ["nexus", "translator"] {
-            std::os::unix::fs::symlink(&executable, self.0.join(role)).unwrap();
+        for role in [BootstrapMember::Nexus, BootstrapMember::Translator] {
+            FixtureExecutable::Member(role).link(&self.0);
         }
-        let mut command = Command::new(executable);
-        command
-            .arg("launch")
-            .env(PAIR_ROOT, &self.0)
-            .env(PAIR_ORDER, order.name());
+        let mut command = FixtureExecutable::Launcher.command(&self.0, order);
         if let Some(address) = address {
             command.env(NOTIFY_SOCKET, address);
-        } else {
-            command.env_remove(NOTIFY_SOCKET);
         }
-        TranslatorChild(
-            command
-                .stdout(Stdio::null())
-                .stderr(Stdio::piped())
-                .spawn()
-                .expect("the launcher starts"),
-        )
+        TranslatorChild(command.spawn().expect("the launcher starts"))
     }
 }
 
@@ -105,22 +151,21 @@ impl Drop for ReadyFixture {
 }
 
 pub(super) fn dispatch() {
-    let mut arguments = std::env::args_os();
-    let executable = PathBuf::from(arguments.next().expect("executable name"));
-    match executable.file_name().and_then(OsStr::to_str) {
-        Some(role @ ("nexus" | "translator")) => readiness_child(role),
-        _ => match arguments.next().as_deref().and_then(OsStr::to_str) {
-            Some("launch") => readiness_launcher(),
-            Some("nexus") => readiness_child("nexus"),
-            Some("translator") => readiness_child("translator"),
-            None => return,
-            other => panic!("unknown readiness fixture entry point: {other:?}"),
-        },
+    let invoked = PathBuf::from(std::env::args_os().next().expect("executable name"));
+    let Some(executable) = FixtureExecutable::ROLES
+        .into_iter()
+        .find(|role| invoked.file_name() == Some(OsStr::new(role.name())))
+    else {
+        return;
+    };
+    match executable {
+        FixtureExecutable::Launcher => readiness_launcher(),
+        FixtureExecutable::Member(member) => readiness_child(member),
     }
     std::process::exit(0);
 }
 
-pub(super) fn scenarios() {
+pub(super) fn scenarios() -> impl IntoIterator<Item = libtest_mimic::Trial> {
     super::scenarios![
         pathname_readiness_waits_for_acknowledged,
         abstract_readiness_waits_while_nexus_binding_is_held,
@@ -135,7 +180,7 @@ pub(super) fn scenarios() {
         a_translator_reply_and_nexus_eof_do_not_make_the_pair_ready,
         both_wrong_role_replies_are_diagnosed_without_a_manager_address,
         a_missing_notification_receiver_is_reported_but_the_pair_keeps_serving,
-    ];
+    ]
 }
 
 fn readiness_launcher() {
@@ -143,8 +188,14 @@ fn readiness_launcher() {
     let place = ReadyFixture::place(&root);
     let pairing = Pairing::from_arguments(vec![
         shared_translator::encode(&place),
-        root.join("nexus").to_string_lossy().into_owned(),
-        root.join("translator").to_string_lossy().into_owned(),
+        FixtureExecutable::Member(BootstrapMember::Nexus)
+            .path(&root)
+            .to_string_lossy()
+            .into_owned(),
+        FixtureExecutable::Member(BootstrapMember::Translator)
+            .path(&root)
+            .to_string_lossy()
+            .into_owned(),
         "2000".into(),
         "5".into(),
         "64".into(),
@@ -154,33 +205,32 @@ fn readiness_launcher() {
     Pairing::launch(pairing).expect("the launcher stops cleanly");
 }
 
-fn readiness_child(role: &str) {
+fn readiness_child(role: BootstrapMember) {
     assert!(
         std::env::var_os(NOTIFY_SOCKET).is_none(),
         "the manager address stays in the launcher"
     );
-    let order = std::env::var(PAIR_ORDER).unwrap();
-    if order == ReadyOrder::NexusEof.name() || order == ReadyOrder::SwappedReplies.name() {
-        scripted_replies(role, &order);
+    let order = ReadyOrder::from_environment();
+    if matches!(order, ReadyOrder::NexusEof | ReadyOrder::SwappedReplies) {
+        scripted_replies(role, order);
     }
-    if role == "translator" {
+    if role == BootstrapMember::Translator {
         let Err(error) = PairedTranslator::run(PairedTranslator);
         panic!("translator stopped: {error}");
     }
-    assert_eq!(role, "nexus");
     let root = PathBuf::from(std::env::var_os(PAIR_ROOT).unwrap());
     let startup = Bootstrapped::<Bootstrap>::read(std::io::stdin().lock()).unwrap();
     nix::unistd::close(0).unwrap();
-    if order == ReadyOrder::DropUntold.name() {
+    if matches!(order, ReadyOrder::DropUntold) {
         drop(startup);
         return;
     }
     let startup = startup.read_matrix::<Paired, Configuration>().unwrap();
-    if order == ReadyOrder::NexusBindHeld.name() {
+    if matches!(order, ReadyOrder::NexusBindHeld) {
         await_permission(&root);
     }
     let bound = startup.bind_listeners().unwrap();
-    if order == ReadyOrder::Direct.name() {
+    if matches!(order, ReadyOrder::Direct) {
         remain_running();
     }
     let listeners = bound.listeners;
@@ -194,7 +244,7 @@ fn readiness_child(role: &str) {
         .enable_all()
         .build()
         .unwrap();
-    if order == ReadyOrder::AcknowledgedLast.name() {
+    if matches!(order, ReadyOrder::AcknowledgedLast) {
         // The translator has dialed, but its real Listening exchange is not
         // served (and cannot be acknowledged) until the fixture releases it.
         let connection = listeners.accept_meta().unwrap();
@@ -228,39 +278,58 @@ fn await_permission(root: &Path) {
 // Negative-protocol children retain no bootstrap handles once they have
 // scripted their reply. Staying alive makes the launcher observe the socket,
 // not a child exit that would stop the pair before it could read readiness.
-fn scripted_replies(role: &str, order: &str) -> ! {
+fn scripted_replies(role: BootstrapMember, order: ReadyOrder) -> ! {
     let input = std::io::stdin();
     let mut outbound = File::from(input.as_fd().try_clone_to_owned().unwrap());
     let mut input = input.lock();
-    if role == "nexus" {
-        let _: Bootstrap = input
-            .read_frame(FrameCapacity::default())
-            .unwrap()
-            .restored()
-            .unwrap();
-    } else {
-        let _: TranslatorBootstrap = input
-            .read_frame(FrameCapacity::default())
-            .unwrap()
-            .restored()
-            .unwrap();
+    let bootstrap = input.read_frame(FrameCapacity::default()).unwrap();
+    match role {
+        BootstrapMember::Nexus => {
+            let _: Bootstrap = bootstrap.restored().unwrap();
+        }
+        BootstrapMember::Translator => {
+            let _: TranslatorBootstrap = bootstrap.restored().unwrap();
+        }
     }
     drop(input);
     nix::unistd::close(0).unwrap();
-    let reply = match (role, order == ReadyOrder::NexusEof.name()) {
-        ("nexus", true) => None,
-        ("nexus", false) => Some(BootstrapReply::TranslatorAcknowledged),
-        ("translator", true) => Some(BootstrapReply::TranslatorAcknowledged),
-        ("translator", false) => Some(BootstrapReply::NexusListening),
-        _ => unreachable!(),
+
+    let root = PathBuf::from(std::env::var_os(PAIR_ROOT).unwrap());
+    let mut reply = match (role, order) {
+        (BootstrapMember::Nexus, ReadyOrder::NexusEof) => None,
+        (BootstrapMember::Nexus, ReadyOrder::SwappedReplies)
+        | (BootstrapMember::Translator, ReadyOrder::NexusEof) => {
+            Some(capture_translator_reply(ReadyFixture::place(&root)))
+        }
+        (BootstrapMember::Translator, ReadyOrder::SwappedReplies) => {
+            let (_bound, reply) = start_nexus(&ReadyFixture::place(&root.join("receipt")));
+            Some(reply)
+        }
+        _ => unreachable!("only negative scenarios route the members' replies"),
     };
-    if let Some(reply) = reply {
-        outbound
-            .write_frame(&reply.signalize().unwrap(), FrameCapacity::default())
-            .unwrap();
+    if let Some(reply) = &mut reply {
+        io::copy(reply, &mut outbound).expect("relay the member's genuine reply");
     }
     drop(outbound);
     remain_running();
+}
+
+fn capture_translator_reply(place: Place) -> UnixStream {
+    let (mut launcher, member) = UnixStream::pair().unwrap();
+    launcher
+        .send_bootstrap(&TranslatorBootstrap {
+            place,
+            admission: bootstrap_admission(),
+            text_limits: TextLimits {
+                node_limit: NodeLimit(64),
+                depth_limit: DepthLimit(8),
+            },
+        })
+        .unwrap();
+    Bootstrapped::<TranslatorBootstrap>::read(member)
+        .unwrap()
+        .translator_acknowledged();
+    launcher
 }
 
 fn remain_running() -> ! {
@@ -495,12 +564,12 @@ fn a_plain_bootstrap_socket_gets_one_nexus_reply_on_the_same_connection() {
     let (mut socket, mut nexus, frame) = direct_nexus(&fixture, ReadyOrder::Direct);
     socket.write_all(&frame).unwrap();
     socket.shutdown(Shutdown::Write).unwrap();
-    let reply: BootstrapReply = socket
+    let reply = socket
         .read_frame(FrameCapacity::default())
         .unwrap()
-        .restored()
+        .restore_bootstrap_reply()
         .unwrap();
-    assert_eq!(reply, BootstrapReply::NexusListening);
+    assert_eq!(reply, BootstrapMember::Nexus);
     assert_eq!(socket.read(&mut [0]).unwrap(), 0, "exactly one reply");
     assert_both_nexus_sockets_listen(&fixture);
     nexus.0.kill().unwrap();
@@ -606,24 +675,11 @@ fn direct_nexus(
 
 fn nexus_command(fixture: &ReadyFixture, order: ReadyOrder) -> Command {
     compile_matrix(&ReadyFixture::place(&fixture.0));
-    let mut command = direct_member("nexus", order);
-    command.env(PAIR_ROOT, &fixture.0);
-    command
+    FixtureExecutable::Member(BootstrapMember::Nexus).command(&fixture.0, order)
 }
 
-pub(super) fn translator_command() -> Command {
-    direct_member("translator", ReadyOrder::Direct)
-}
-
-fn direct_member(role: &str, order: ReadyOrder) -> Command {
-    let mut command = Command::new(std::env::current_exe().unwrap());
-    command
-        .arg(role)
-        .env(PAIR_ORDER, order.name())
-        .env_remove(NOTIFY_SOCKET)
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    command
+pub(super) fn translator_command(directory: &Path) -> Command {
+    FixtureExecutable::Member(BootstrapMember::Translator).command(directory, ReadyOrder::Direct)
 }
 
 fn bootstrap_frame(fixture: &ReadyFixture) -> Vec<u8> {
@@ -645,10 +701,7 @@ fn a_translator_reply_and_nexus_eof_do_not_make_the_pair_ready() {
     let target = fixture.0.join("notify.sock");
     let receiver = UnixDatagram::bind(&target).unwrap();
     let mut launcher = fixture.launch(Some(target.as_os_str()), ReadyOrder::NexusEof);
-    await_reports(
-        &mut launcher.0,
-        &["MemberReplyRejected, NexusListening, Ok(None)"],
-    );
+    await_reports(&mut launcher.0, &["MemberReplyRejected, Nexus, Ok(None)"]);
     receiver
         .set_read_timeout(Some(Duration::from_millis(100)))
         .unwrap();
@@ -665,8 +718,8 @@ fn both_wrong_role_replies_are_diagnosed_without_a_manager_address() {
         &mut launcher.0,
         &[
             "ManagerAddressUnusable",
-            "MemberReplyRejected, NexusListening, Ok(Some(TranslatorAcknowledged))",
-            "MemberReplyRejected, TranslatorAcknowledged, Ok(Some(NexusListening))",
+            "MemberReplyRejected, Nexus, Ok(Some(Translator))",
+            "MemberReplyRejected, Translator, Ok(Some(Nexus))",
         ],
     );
     stop_launcher(&mut launcher.0);

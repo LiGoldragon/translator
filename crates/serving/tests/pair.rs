@@ -21,11 +21,12 @@ use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{
     Admission, ComponentName, ComponentTitle, FrameDeadline, MatrixKeeper, MatrixPlacing, Named,
-    RetryDelay, UnixAdmission, ValueRestoring,
+    RetryDelay, UnixAdmission,
 };
 use nexus_serving::{
-    Bootstrap, BootstrapReply, BootstrapSending, Bootstrapped, EmissionLane, Emitting, Listening,
-    ListeningNexus, MetaAnswering, MetaConnection, MetaServing, Reply, SocketPaths,
+    Bootstrap, BootstrapMember, BootstrapReplyRestoring, BootstrapSending, Bootstrapped,
+    EmissionLane, Emitting, Listening, ListeningNexus, MetaAnswering, MetaConnection, MetaServing,
+    Reply, SocketPaths,
 };
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use signal::{Contracted, FrameCapacity, FrameReading, Greeting};
@@ -39,22 +40,26 @@ const LIMIT: usize = 4096;
 
 macro_rules! scenarios {
     ($($case:ident),+ $(,)?) => {
-        $(
-            $case();
-            println!("test {} ... ok", stringify!($case));
-        )+
+        [$(
+            libtest_mimic::Trial::test(stringify!($case), || {
+                $case();
+                Ok(())
+            }),
+        )+]
     };
 }
 use scenarios;
 
 fn main() {
     readiness::dispatch();
-    scenarios![
+    let arguments = libtest_mimic::Arguments::from_args();
+    let mut scenarios = Vec::from(scenarios![
         a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscription,
         a_translator_started_before_its_nexus_observes_the_startup_emission,
         moving_the_translator_bootstrap_keeps_its_wire_representation,
-    ];
-    readiness::scenarios();
+    ]);
+    scenarios.extend(readiness::scenarios());
+    libtest_mimic::run(&arguments, scenarios).exit();
 }
 
 /// Derives every text and wire value of the pair's meta contract bears.
@@ -260,7 +265,7 @@ fn compile_matrix(place: &Place) {
         .unwrap();
 }
 
-fn start_nexus(place: &Place) -> ListeningNexus<Paired, Configuration> {
+fn start_nexus(place: &Place) -> (ListeningNexus<Paired, Configuration>, UnixStream) {
     compile_matrix(place);
     let (mut launcher, input) = UnixStream::pair().unwrap();
     launcher
@@ -269,12 +274,13 @@ fn start_nexus(place: &Place) -> ListeningNexus<Paired, Configuration> {
             admission: bootstrap_admission(),
         })
         .unwrap();
-    Bootstrapped::<Bootstrap>::read(input)
+    let listening = Bootstrapped::<Bootstrap>::read(input)
         .unwrap()
         .read_matrix::<Paired, Configuration>()
         .unwrap()
         .bind_listeners()
-        .unwrap()
+        .unwrap();
+    (listening, launcher)
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -357,7 +363,7 @@ fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscr
         .enable_all()
         .build()
         .expect("runtime");
-    let bound = start_nexus(&place);
+    let (bound, _) = start_nexus(&place);
     let listeners = Arc::new(bound.listeners);
     let nexus = Arc::new(PairedNexus::from(bound.matrix));
     let emission_lane = Arc::new(EmissionLane::new(
@@ -444,7 +450,7 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
     let watch = readiness::watch_runtime(paths.meta_translator.parent().unwrap());
     let (mut launcher, input) = UnixStream::pair().unwrap();
     let translator = TranslatorChild(
-        readiness::translator_command()
+        readiness::translator_command(&directory)
             .stdin(Stdio::from(OwnedFd::from(input)))
             .spawn()
             .expect("translator process"),
@@ -476,7 +482,7 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
         emissions.emit::<_, Ping>(&Ping::Ping),
         Err(Unobserved::Unsubmitted)
     );
-    let bound = start_nexus(&place);
+    let (bound, _) = start_nexus(&place);
     let (accepting, accepted) = mpsc::channel();
     let listeners = std::thread::spawn(move || {
         accepting.send(bound.listeners.accept_meta()).unwrap();
@@ -511,12 +517,12 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
     launcher
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
-    let reply: BootstrapReply = launcher
+    let reply = launcher
         .read_frame(FrameCapacity::default())
         .unwrap()
-        .restored()
+        .restore_bootstrap_reply()
         .unwrap();
-    assert_eq!(reply, BootstrapReply::TranslatorAcknowledged);
+    assert_eq!(reply, BootstrapMember::Translator);
     assert_eq!(launcher.read(&mut [0]).unwrap(), 0, "exactly one reply");
 
     drop(translator);

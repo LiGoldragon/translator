@@ -8,8 +8,8 @@ use std::os::unix::net::{SocketAddr, UnixDatagram, UnixStream};
 use std::path::Path;
 use std::time::Duration;
 
-use nexus_exchange::{ExchangeError, ValueRestoring};
-use nexus_serving::{AsyncFrameReading, BootstrapReply};
+use nexus_exchange::{AsyncFrameReading, ExchangeError};
+use nexus_serving::{BootstrapMember, BootstrapReplyRestoring};
 use signal::FrameCapacity;
 use tokio::net::UnixStream as AsyncUnixStream;
 
@@ -79,12 +79,8 @@ impl PairReplies {
         progress: Duration,
     ) {
         let (nexus, translator) = tokio::join!(
-            reported(self.nexus, BootstrapReply::NexusListening, progress),
-            reported(
-                self.translator,
-                BootstrapReply::TranslatorAcknowledged,
-                progress
-            ),
+            reported(self.nexus, BootstrapMember::Nexus, progress),
+            reported(self.translator, BootstrapMember::Translator, progress),
         );
         if nexus
             && translator
@@ -99,7 +95,7 @@ impl PairReplies {
     }
 }
 
-async fn reported(channel: UnixStream, expected: BootstrapReply, progress: Duration) -> bool {
+async fn reported(channel: UnixStream, expected: BootstrapMember, progress: Duration) -> bool {
     let reply = read_reply(channel, progress).await;
     if matches!(&reply, Ok(Some(observed)) if *observed == expected) {
         true
@@ -115,12 +111,12 @@ async fn reported(channel: UnixStream, expected: BootstrapReply, progress: Durat
 async fn read_reply(
     channel: UnixStream,
     progress: Duration,
-) -> Result<Option<BootstrapReply>, ExchangeError> {
+) -> Result<Option<BootstrapMember>, ExchangeError> {
     channel.set_nonblocking(true)?;
     AsyncUnixStream::from_std(channel)?
         .read_frame_after_idle_async(progress, FrameCapacity::default())
         .await?
-        .map(ValueRestoring::restored)
+        .map(BootstrapReplyRestoring::restore_bootstrap_reply)
         .transpose()
 }
 

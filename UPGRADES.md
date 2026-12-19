@@ -1,5 +1,13 @@
 # Upgrades
 
+## serving 0.15.10, client 0.10.7, contract 0.7.7 — receive-only readiness
+
+The launcher reads the shared bootstrap reply as a `BootstrapMember`
+observation. It no longer takes an encodable reply value from Nexus serving.
+The two wire replies and their role checks are unchanged. The pair fixture
+uses libtest-style filters and options; its launcher and children are
+selected by the executable name, not by the scenario argument.
+
 ## serving 0.15.9, client 0.10.6, contract 0.7.6 — terminal pair stop
 
 When the launcher is told to stop or a member ends, it kills and reaps the
