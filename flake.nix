@@ -21,14 +21,13 @@
       arguments = {
         cargoNix = ./Cargo.nix;
 
-        # Every test runs with every feature on.
+        # Every test runs with every feature on. The client, contract and
+        # serving crates are out of the workspace while they still read the
+        # old Signal; their checks return with them.
         memberChecks =
           { check, ... }:
           {
             translator = check "translator" [ "default" "datom" "text" "unix" ];
-            translator-client = check "translator-client" [ "default" "datom" ];
-            translator-contract = check "translator-contract" [ "default" "datom" "process" ];
-            translator-serving = check "translator-serving" [ "default" "datom" "text" ];
           };
 
         extraChecks =
@@ -51,19 +50,9 @@
           {
             # The placement tests under the default feature set alone.
             test-default-placement = check "translator" [ "default" ];
-            # translator-contract holds its kinds and traits with no feature, as
-            # a Nexus links it.
-            contract-without-features = check "translator-contract" [ "default" ];
-            # translator-serving holds its kinds, errors and calls without `text`.
-            serving-without-text = check "translator-serving" [ "default" ];
-            # translator-client's lane tests build and run without `datom`.
-            client-without-datom = check "translator-client" [ "default" ];
             identity-generated = generated "identity" ./identity.ethos ./generated/identity.rs;
             placement-generated = generated "placement" ./placement.ethos ./generated/placement.rs;
             unix-generated = generated "unix" ./unix.ethos ./generated/unix.rs;
-            client-generated = generated "client" ./crates/client/ethos/client.ethos ./crates/client/src/generated/client.rs;
-            contract-generated = generated "contract" ./crates/contract/ethos/contract.ethos ./crates/contract/src/generated/contract.rs;
-            serving-generated = generated "serving" ./crates/serving/ethos/serving.ethos ./crates/serving/src/generated/serving.rs;
             # Every member is rustfmt-clean, as `cargo fmt --all --check` reads it
             # in development; each generated module is kept out by its
             # `#[rustfmt::skip]` and proved by its *-generated check instead.
@@ -74,11 +63,6 @@
               touch "$out"
             '';
             doc = doc "translator" [ "default" "datom" "text" "unix" ] [ "-D" "warnings" ];
-            doc-translator-client = doc "translator-client" [ "default" "datom" ] [ "-D" "warnings" ];
-            doc-translator-contract = doc "translator-contract" [ "default" "datom" "process" ] [ "-D" "warnings" ];
-            doc-translator-serving = doc "translator-serving" [ "default" "datom" "text" ] [ "-D" "warnings" ];
-            # translator-serving's documentation links nothing `text` alone holds.
-            doc-serving-without-text = doc "translator-serving" [ "default" ] [ "-D" "warnings" ];
             # A place file made by mkPlaceFile, the tool run over a datom.
             place-file = self.lib.${pkgs.stdenv.hostPlatform.system}.mkPlaceFile {
               placeName = "main";

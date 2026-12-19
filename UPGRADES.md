@@ -1,5 +1,25 @@
 # Upgrades
 
+## translator 0.14.2 — the root on Signal 18.1.1
+
+The root crate `translator` takes signal 18.1.1 (646e2a6, branch
+notion-nexus) in place of 18.0.0 (1ba7c85). Nothing else moves: its source,
+API and generation are 0.14.1's, and Ethos Zero stays at 52.0.1 (ffd49c2).
+
+- translator-client, translator-contract and translator-serving are out of
+  the workspace again (`exclude`), and the patch that made `translator` at
+  6c878ba this crate within it is removed, as at 0.14.0: they pin the nexus
+  crates (b066d9d), which pin signal 1ba7c85, and signal links one native
+  name, so Signal 18.0.0 and 18.1.1 cannot share a graph. They are unchanged
+  at this release and unchecked here; they rejoin, with the patch, when they
+  move onto this root once the nexus library is on it. The flake's checks for
+  them are out until then.
+
+Which commit a consumer pins: the commit that carries this entry, for the root
+crate `translator` 0.14.2.
+
+To upgrade, repin translator 0.14.2 with signal 18.1.1 (646e2a6).
+
 ## translator-serving 0.15.2 — its crate doc says how the pair waits
 
 The crate doc said the launcher waits on a pidfd for each child; it says
