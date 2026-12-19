@@ -23,6 +23,11 @@ version 0.14.1); its source and API are 0.14.0's.
 - The dependencies of translator-contract 0.7.0 and translator-client 0.10.0
   move with signal and nexus; translator-serving 0.15.0 takes both.
 
+Which commit a consumer pins: translator-client 0.10.0, translator-contract
+0.7.0 and translator-serving 0.15.0 at e4daca9; the root crate `translator`
+still at 6c878ba, as 0.14.0. The root's 0.14.1 is this workspace's own
+manifest and no consumer pins it.
+
 To upgrade: repin these crates together with signal 18.0.0, translator 0.14.0
 at 6c878ba, the nexus crates at b066d9d and Ethos Zero 52.0.1 at ffd49c2;
 replace every read of their `DIGEST` with `Contracted::CONTRACT_DIGEST`; write
