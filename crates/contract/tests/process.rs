@@ -2,6 +2,7 @@ use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
+use nexus::{Rejection, Unobserved};
 use translator_contract::{
     Argument, Arguments, Bounds, Emittable, OutputLimit, ProcessCall, ProcessOutcome, Program,
     Returned, StandardInput, Timeout, Unfinished, Unstarted,
@@ -26,7 +27,7 @@ fn fed(script: &str, standard_input: StandardInput, bounds: Bounds) -> ProcessOu
         standard_input,
         bounds,
     }
-    .emit()
+    .called()
 }
 
 /// A text several times what a pipe holds.
@@ -119,11 +120,37 @@ fn a_program_that_does_not_start_is_told_from_one_that_ran() {
         standard_input: StandardInput::Null,
         bounds: bounds(Duration::from_secs(1), 1),
     }
-    .emit();
+    .called();
     assert!(matches!(
         outcome,
         ProcessOutcome::Unstarted(Unstarted::Spawn(_))
     ));
+}
+
+#[test]
+fn an_emitted_call_is_its_return_or_how_it_went_unobserved() {
+    let call = |program: &str, script: &str, timeout: Duration| ProcessCall {
+        program: Program(program.into()),
+        arguments: Arguments(vec![Argument("-c".into()), Argument(script.into())]),
+        standard_input: StandardInput::Null,
+        bounds: bounds(timeout, 1024),
+    };
+    let returned = call("/bin/sh", "exit 3", Duration::from_secs(5))
+        .emit()
+        .expect("a program that ran and ended is its return");
+    assert_eq!(returned.status.code(), Some(3));
+    assert_eq!(
+        call("/definitely/not/a/program", "", Duration::from_secs(1))
+            .emit()
+            .err(),
+        Some(Unobserved::Rejected(Rejection::Unadmitted))
+    );
+    assert_eq!(
+        call("/bin/sh", "sleep 5", Duration::from_millis(100))
+            .emit()
+            .err(),
+        Some(Unobserved::Unanswered)
+    );
 }
 
 #[test]

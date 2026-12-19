@@ -1,6 +1,6 @@
 [package]
 name = "translator-contract"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -18,6 +18,7 @@ datom = ["dep:datom-codec", "dep:protos"]
 process = ["dep:nix", "dep:rustix"]
 
 [dependencies]
+nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "f95dddeecaddf1a2ce9314e653c68862cc575e4d", optional = true }
 nix = { version = "0.30", features = ["fs", "poll", "process", "signal"], optional = true }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }

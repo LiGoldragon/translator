@@ -117,7 +117,7 @@ pub struct ProcessCall {
 #[rustfmt::skip]
 pub trait Emittable {
     type Outcome;
-    fn emit(&self) -> Self::Outcome;
+    fn emit(&self) -> core::result::Result<Self::Outcome, nexus::Unobserved>;
 }
 #[rustfmt::skip]
 pub trait Answered: Sized {
@@ -137,6 +137,6 @@ pub trait Enveloping: Sized {
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(6812679417840451768i64),
-    &[],
+    ::signal::ContractDigest(8074150302955094714i64),
+    &[::nexus::DIGEST],
 );

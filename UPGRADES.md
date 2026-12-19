@@ -1,5 +1,30 @@
 # Upgrades
 
+## translator-contract 0.5.0 and translator-serving 0.13.0 — emit returns Result
+
+From vision translator 0.2.0, The gate and How a call ends.
+
+- **`Emittable::emit` returns `Result<Outcome, Unobserved>`**, `Unobserved`
+  being the nexus crate's. A program that could not be run is
+  `Err(Rejected(Unadmitted))`; a program that exited 0 and whose return
+  could not be read is `Err(Unanswered)`. translator-contract now takes the
+  nexus crate, at 7708f8f.
+- **`EmissionAnswering::emitted` returns the same `Result`.** The serving
+  answers `Err(Rejected(rejection))` as a `Failed` frame carrying the
+  rejection, as it answers an undecodable emission, and answers
+  `Err(Unanswered)` with nothing, so the Nexus's emission lane reads the
+  same `Unobserved` it was given. No frame and no lane changes, so a Nexus
+  needs no new nexus-serving.
+- **`ProcessCall`'s outcome is `Returned`.** `Unstarted` is
+  `Rejected.Unadmitted` and `Unfinished` is `Unanswered`; `ProcessCall::called`
+  keeps the whole `ProcessOutcome` for a translator that reports what
+  stopped it.
+
+To upgrade, repin translator-contract and translator-serving together at
+this release; every `impl Emittable` and `impl EmissionAnswering` returns
+`Ok` of its outcome, or the `Unobserved`, in place of a panic or a
+stand-in outcome.
+
 ## translator-serving 0.12.0 and translator-client 0.9.0 — on signal 16.0.0
 
 Both crates take signal 16.0.0 (f8483cd) and translator 0.13.0 at ec49803

@@ -6,7 +6,11 @@
 //! emitted and nothing else.
 //!
 //! An emission bears [`Emittable`]: it says how it is emitted, and the
-//! outcome of what was observed doing it. It takes no translator: every
+//! outcome of what was observed doing it, or the [`nexus::Unobserved`] of
+//! how it went unobserved: a program that could not be run is
+//! `Rejected.Unadmitted`, nothing having been done, and a return that could
+//! not be read is `Unanswered`, the call having perhaps been made. It takes
+//! no translator: every
 //! value its call is made with, the Nexus keeps and sends inside it.
 //!
 //! The call a Nexus socket answers bears [`Enveloping`], one input of a

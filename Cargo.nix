@@ -2204,7 +2204,7 @@ rec {
       };
       "translator-contract" = rec {
         crateName = "translator-contract";
-        version = "0.4.0";
+        version = "0.5.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/contract; };
         libName = "translator_contract";
@@ -2213,6 +2213,11 @@ rec {
             name = "datom-codec";
             packageId = "datom-codec";
             optional = true;
+          }
+          {
+            name = "nexus";
+            packageId = "nexus";
+            usesDefaultFeatures = false;
           }
           {
             name = "nix";
@@ -2251,7 +2256,7 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.12.0";
+        version = "0.13.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";
@@ -2260,6 +2265,11 @@ rec {
             name = "datom-codec";
             packageId = "datom-codec";
             optional = true;
+          }
+          {
+            name = "nexus";
+            packageId = "nexus";
+            usesDefaultFeatures = false;
           }
           {
             name = "nexus-exchange";

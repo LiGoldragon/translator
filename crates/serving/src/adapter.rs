@@ -20,6 +20,7 @@
 use std::convert::Infallible;
 
 use datom_codec::{Composing, Datomizable};
+use nexus::Unobserved;
 use shared_translator::Caller;
 use signal::Signalizable;
 use translator_contract::{Answered, Emittable, Enveloping, NexusFailure};
@@ -106,7 +107,7 @@ where
     type Emission = Emission<Own>;
     type Outcome = <Emission<Own> as Emittable>::Outcome;
 
-    fn emitted(&self, emission: Self::Emission) -> Self::Outcome {
+    fn emitted(&self, emission: Self::Emission) -> Result<Self::Outcome, Unobserved> {
         emission.emit()
     }
 }

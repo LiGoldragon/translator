@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_channel::mpsc::{UnboundedSender, unbounded};
+use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
 use nexus_serving::{Listeners, Listening, MetaAnswering, MetaConnection, MetaServing, Reply};
@@ -222,8 +223,8 @@ impl EmissionAnswering for PairedTranslator {
     type Emission = Ping;
     type Outcome = Ping;
 
-    fn emitted(&self, emission: Ping) -> Ping {
-        emission
+    fn emitted(&self, emission: Ping) -> Result<Ping, Unobserved> {
+        Ok(emission)
     }
 }
 

@@ -4,6 +4,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use datom_codec::{Composing, Datomizable};
+use nexus::Unobserved;
 use nexus_exchange::lane::{
     Frame, Kind, Lane, LaneReading, LaneWriting, PeerCalling, Textual, TransportError,
 };
@@ -132,17 +133,20 @@ where
     /// Restores the Nexus's emission and answers it with the outcome the
     /// translator observed doing it. An emission that does not restore is
     /// refused before the call, answered `Failed` with the Signal of
-    /// [`Rejection::Undecodable`]. An outcome that does not archive is not
-    /// answered: the call was made, and the Nexus reads it unanswered.
+    /// [`Rejection::Undecodable`]; an emission the translator rejected before
+    /// its call is answered `Failed` with its rejection. An emission that went
+    /// unanswered, or whose outcome does not archive, is not answered: the
+    /// call may have been made, and the Nexus reads it unanswered.
     fn emission(&self, stream: &UnixStream, payload: Vec<u8>) -> Result<(), TranslatorError> {
         let Ok(emission) = T::Emission::restored(payload) else {
             return self.reject(stream, Rejection::Undecodable);
         };
-        let outcome = self
-            .translator
-            .emitted(emission)
-            .signalize()
-            .map_err(TranslatorError::Unarchivable)?;
+        let outcome = match self.translator.emitted(emission) {
+            Ok(outcome) => outcome,
+            Err(Unobserved::Rejected(rejection)) => return self.reject(stream, rejection),
+            Err(Unobserved::Unanswered | Unobserved::Unsubmitted) => return Ok(()),
+        };
+        let outcome = outcome.signalize().map_err(TranslatorError::Unarchivable)?;
         self.write(
             stream,
             &Frame {

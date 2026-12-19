@@ -109,7 +109,11 @@ implements the lane.
 carries them and a translator writes each emission's own way of being
 emitted and nothing else. It is light, since the Nexus links it too: it takes
 nothing from this crate, and its traits are all declared in its Ethos. An
-emission bears `Emittable`, `emit(&self)` with its `Outcome`: it takes no
+emission bears `Emittable`, `emit(&self) -> Result<Outcome, Unobserved>`:
+its own outcome, or how it went unobserved (`Rejected.Unadmitted` when its
+program could not be run, `Unanswered` when its return could not be read);
+the serving answers a rejection as `Failed` and leaves an unanswered emission
+unanswered, so the Nexus reads the same `Unobserved`. It takes no
 translator, for every value its call is made with is the Nexus's and comes
 inside it. The call a Nexus socket answers bears `Enveloping`, one input of
 a contract with its Caller, whose type the call names itself, and what the
@@ -120,7 +124,9 @@ every translator can make, a `Program` with its `Arguments` and its
 within its `Bounds`, a `Timeout` in milliseconds and an `OutputLimit` in
 bytes over both output pipes; a Nexus puts the program and the bounds in its
 own emission, and the translator makes the call of them. Under the `process`
-feature, which a translator turns on, a `ProcessCall` is `Emittable`: it runs
+feature, which a translator turns on, a `ProcessCall` is `Emittable`, its
+outcome the `Returned`, `Rejected.Unadmitted` when no program ran and
+`Unanswered` when one ran and returned nothing. `ProcessCall::called` runs
 the program as a process group of its own, waits on its input, its pipes,
 its end and the deadline, and its `ProcessOutcome` tells by how far the call
 got, `Returned` with the status and what both pipes wrote, `Unstarted` when

@@ -133,7 +133,10 @@ pub enum PairStopped {
 pub trait EmissionAnswering: crate::translating::Translator {
     type Emission: crate::calling::EmissionRestoring;
     type Outcome: signal::Signalizable;
-    fn emitted(&self, input: Self::Emission) -> Self::Outcome;
+    fn emitted(
+        &self,
+        input: Self::Emission,
+    ) -> core::result::Result<Self::Outcome, nexus::Unobserved>;
 }
 #[rustfmt::skip]
 pub trait BootstrapReading: Sized {
@@ -198,11 +201,12 @@ pub trait TranslatorRunning {
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-4108383251726480637i64),
+    ::signal::ContractDigest(8374410677131985351i64),
     &[
         ::shared_translator::DIGEST,
         ::nexus_exchange::DIGEST,
         ::nexus_serving::DIGEST,
+        ::nexus::DIGEST,
         ::signal::DIGEST,
         ::translator_contract::DIGEST,
     ],

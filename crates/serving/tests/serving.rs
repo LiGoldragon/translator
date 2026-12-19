@@ -11,6 +11,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
 use nexus_serving::{OwnedListener, SocketBinding};
@@ -77,7 +78,9 @@ enum Response {
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 enum Ping {
-    Ping,
+    Accepted,
+    Refused,
+    Lost,
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
@@ -141,8 +144,12 @@ impl EmissionAnswering for CounterTranslator {
     type Emission = Ping;
     type Outcome = Pong;
 
-    fn emitted(&self, _emission: Ping) -> Pong {
-        Pong::Pong
+    fn emitted(&self, emission: Ping) -> Result<Pong, Unobserved> {
+        match emission {
+            Ping::Accepted => Ok(Pong::Pong),
+            Ping::Refused => Err(Unobserved::Rejected(Rejection::Unadmitted)),
+            Ping::Lost => Err(Unobserved::Unanswered),
+        }
     }
 }
 
@@ -472,7 +479,7 @@ fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
 
 #[test]
 fn an_emission_from_any_process_is_answered() {
-    let emission = Ping::Ping.signalize().expect("emission");
+    let emission = Ping::Accepted.signalize().expect("emission");
     let answer = only(served(
         Path::new("/nonexistent"),
         Endpoint::Public,
@@ -490,7 +497,7 @@ fn an_emission_from_any_process_is_answered() {
 
 #[test]
 fn an_emission_refused_before_the_call_is_answered_with_its_rejection() {
-    let emission = Ping::Ping.signalize().expect("emission");
+    let emission = Ping::Accepted.signalize().expect("emission");
     for (name, endpoint, payload, rejection) in [
         (
             "undecodable",
@@ -520,6 +527,32 @@ fn an_emission_refused_before_the_call_is_answered_with_its_rejection() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn an_emission_the_translator_rejected_is_failed_and_one_unanswered_is_not_answered() {
+    let refused = Ping::Refused.signalize().expect("emission");
+    let answer = only(served(
+        Path::new("/nonexistent"),
+        Endpoint::Public,
+        Lane::EmissionSignal,
+        refused.bytes(),
+    ));
+    assert_eq!(answer.kind, Kind::Failed);
+    assert_eq!(
+        Signal::<Rejection>::from(answer.payload)
+            .restore()
+            .expect("rejection"),
+        Rejection::Unadmitted
+    );
+    let lost = Ping::Lost.signalize().expect("emission");
+    let frames = served(
+        Path::new("/nonexistent"),
+        Endpoint::Public,
+        Lane::EmissionSignal,
+        lost.bytes(),
+    );
+    assert!(frames.is_empty(), "{frames:?}");
 }
 
 /// A meta query the translator reads is the Nexus's, carried to its meta

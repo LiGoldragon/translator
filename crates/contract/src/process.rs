@@ -21,6 +21,8 @@ use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
 
+use nexus::{Rejection, Unobserved};
+
 use crate::generated::{Bounds, Emittable, ProcessCall, StandardInput};
 
 /// What a called program returned: how it ended, and what it wrote.
@@ -65,10 +67,27 @@ pub enum ProcessOutcome {
     Unfinished(Unfinished),
 }
 
+/// A process call emitted: what the program returned, or how the call went
+/// unobserved. A program that could not be run is
+/// [`Rejection::Unadmitted`], nothing having been done; a program that ran
+/// and returned nothing is [`Unobserved::Unanswered`], as it may have done
+/// its work. What stopped it is told by [`ProcessCall::called`].
 impl Emittable for ProcessCall {
-    type Outcome = ProcessOutcome;
+    type Outcome = Returned;
 
-    fn emit(&self) -> ProcessOutcome {
+    fn emit(&self) -> Result<Returned, Unobserved> {
+        match self.called() {
+            ProcessOutcome::Returned(returned) => Ok(returned),
+            ProcessOutcome::Unstarted(_) => Err(Unobserved::Rejected(Rejection::Unadmitted)),
+            ProcessOutcome::Unfinished(_) => Err(Unobserved::Unanswered),
+        }
+    }
+}
+
+impl ProcessCall {
+    /// The call made, and how far it got: what the program returned, or
+    /// what kept it from running or from returning.
+    pub fn called(&self) -> ProcessOutcome {
         let Some(limits) = self.bounds.limits() else {
             return ProcessOutcome::Unstarted(Unstarted::Bounds);
         };

@@ -10,6 +10,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
@@ -103,8 +104,8 @@ struct Doubled(i64);
 impl Emittable for Double {
     type Outcome = Doubled;
 
-    fn emit(&self) -> Doubled {
-        Doubled(self.0 * 2)
+    fn emit(&self) -> Result<Doubled, Unobserved> {
+        Ok(Doubled(self.0 * 2))
     }
 }
 

@@ -2,6 +2,7 @@ Library
 [ :shared_translator:[ Place ]            ; imports
   :nexus_exchange:[ Admission ]
   :nexus_serving:[ InstanceId ]
+  :nexus:[ Unobserved ]
   :signal:[ Signalizable ]
   :crate:translating:[ Translator ]
   :crate:calling:[ EmissionRestoring ]
@@ -25,7 +26,7 @@ Library
                       [ Emission<EmissionRestoring>    ;   does in the world when its Nexus asks
                         Outcome<Signalizable> ]
                       []
-                      [ emitted.{ [ Emission ] [ Outcome ] } ] }
+                      [ emitted.{ [ Emission ] [ Result<Outcome Unobserved> ] } ] }
   BootstrapReading.{ [ Sized ] [] []                  ; the one bootstrap frame the pair launcher writes on
                      [ read_standard_input:[ Result<Self TranslatorError> ] ] }  ;   standard input, which is then closed
   FreshInstance.{ [ Sized ] [] []                     ; a run's identifier from the kernel's randomness:
