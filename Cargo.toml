@@ -1,19 +1,16 @@
 [package]
 name = "translator"
-version = "0.14.5"
+version = "0.14.6"
 rust-version = "1.89"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# The text lanes and the pair launcher every translator shares are members of
-# their own, each one dependency set: the client end a CLI links, the serving
-# end a translator process links, and the contract end a Nexus's own contract
-# crates link. The client and the serving take this crate from git at the
-# revision the nexus crates take, so a consumer locks one revision of it; the
-# contract end takes nothing from it.
+# Publish the root on the new Signal first. The other members rejoin once
+# Nexus also pins this root and the new Signal.
 [workspace]
-members = [".", "crates/client", "crates/contract", "crates/serving"]
+members = ["."]
+exclude = ["crates/client", "crates/contract", "crates/serving"]
 resolver = "2"
 
 [[bin]]
@@ -28,7 +25,7 @@ text = ["datom"]
 unix = ["dep:libc", "dep:nix"]
 
 [dependencies]
-signal = { git = "https://github.com/LiGoldragon/signal", rev = "c495fc62b42450b0718ae24d8989c92a71c103f5", default-features = false }
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "a9c16c3817c8733559cf331a4fbfb00b343023e0", default-features = false }
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "f95dddeecaddf1a2ce9314e653c68862cc575e4d", optional = true }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
@@ -37,8 +34,3 @@ nix = { version = "0.30", features = ["poll", "socket"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["process", "fs"] }
-
-# Inside this workspace the published Translator used by Nexus is this
-# member, so the graph holds one copy.
-[patch."https://github.com/LiGoldragon/translator"]
-translator = { path = "." }

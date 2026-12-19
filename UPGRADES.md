@@ -1,5 +1,11 @@
 # Upgrades
 
+## 0.14.6 — root-only Signal 18.1.7 bootstrap
+
+This temporary ref gives Nexus a Translator root on Signal 18.1.7. The
+client, contract, and serving crates are out of the workspace until Nexus
+repins; this is not a deployable pair. Wire and file formats are unchanged.
+
 ## serving 0.15.10, client 0.10.7, contract 0.7.7 — receive-only readiness
 
 The launcher reads the shared bootstrap reply as a `BootstrapMember`

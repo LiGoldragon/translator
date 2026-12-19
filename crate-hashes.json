@@ -1,11 +1,6 @@
 {
   "git+https://github.com/LiGoldragon/datom-codec?rev=f95dddeecaddf1a2ce9314e653c68862cc575e4d#0.41.0": "1xky0rb0pp7nllvxskk3a0abm6s2fh5n1j1fxrxa1bqibvnjrw4y",
   "git+https://github.com/LiGoldragon/datom-codec?rev=f95dddeecaddf1a2ce9314e653c68862cc575e4d#datom-codec-derive@0.35.0": "1xky0rb0pp7nllvxskk3a0abm6s2fh5n1j1fxrxa1bqibvnjrw4y",
-  "git+https://github.com/LiGoldragon/ethos-zero?rev=81f12a02b8aca8e3fb5d0a8a2fccb91e3be22307#52.0.3": "09j127q89x7cbjgych95p6g6aq6fgyvdc3ihqnxfnlhhgj2nya0q",
-  "git+https://github.com/LiGoldragon/nexus?rev=fceee694cea8d1c272542d7638c0c067448ee014#0.19.4": "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j",
-  "git+https://github.com/LiGoldragon/nexus?rev=fceee694cea8d1c272542d7638c0c067448ee014#nexus-exchange@0.13.2": "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j",
-  "git+https://github.com/LiGoldragon/nexus?rev=fceee694cea8d1c272542d7638c0c067448ee014#nexus-querying@0.12.3": "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j",
-  "git+https://github.com/LiGoldragon/nexus?rev=fceee694cea8d1c272542d7638c0c067448ee014#nexus-serving@0.13.14": "152qqbl210i5ggpf6jf2wbs8a2a8h51mphp61x7vk1r8ca5ja69j",
   "git+https://github.com/LiGoldragon/protos?rev=e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3#0.37.0": "0cdzr3dnm2d98scy3ycqqaschagxfh50gdzjn7yb6wvm4nldg2y0",
-  "git+https://github.com/LiGoldragon/signal?rev=c495fc62b42450b0718ae24d8989c92a71c103f5#18.1.3": "0a70yj6w4rrk6szrjdis4h8vhjbrhz059azs6dcxwbs672q0a5wi"
+  "git+https://github.com/LiGoldragon/signal?rev=a9c16c3817c8733559cf331a4fbfb00b343023e0#18.1.7": "0mdxjakypfz7771zpwdsij3m01ya1zlnyd4sxnfqpgbgj7rrgfpv"
 }
