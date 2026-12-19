@@ -1,6 +1,6 @@
 [package]
 name = "translator"
-version = "0.13.0"
+version = "0.14.0"
 rust-version = "1.89"
 edition = "2021"
 license = "MIT OR Apache-2.0"
@@ -13,7 +13,12 @@ publish = false
 # revision the nexus crates take, so a consumer locks one revision of it; the
 # contract end takes nothing from it.
 [workspace]
-members = [".", "crates/client", "crates/contract", "crates/serving"]
+members = ["."]
+# Out of the workspace while they still take Signal 16, which cannot share a
+# graph with this crate's Signal 18 (signal links one native name). They
+# rejoin, with the patch named at the end of this file, when they move onto
+# this root.
+exclude = ["crates/client", "crates/contract", "crates/serving"]
 resolver = "2"
 
 [[bin]]
@@ -28,7 +33,7 @@ text = ["datom"]
 unix = ["dep:libc", "dep:nix"]
 
 [dependencies]
-signal = { git = "https://github.com/LiGoldragon/signal", rev = "f8483cd7f8ad45ccf4067768bc8999a6b3ecfa6f", default-features = false }
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "1ba7c856c48da8bea78868ddb0026eea5d091a16", default-features = false }
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "f95dddeecaddf1a2ce9314e653c68862cc575e4d", optional = true }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
@@ -39,7 +44,6 @@ nix = { version = "0.30", features = ["poll", "socket"], optional = true }
 rustix = { version = "1", features = ["process", "fs"] }
 
 # The serving and client crates, and the nexus crates they take, name this
-# crate from git at the revision the nexus crates pin. Within this workspace
-# that revision is this crate itself, so the graph holds one translator.
-[patch."https://github.com/LiGoldragon/translator"]
-translator = { path = "." }
+# crate from git at an older revision, which still reads the old Signal. The
+# patch that makes that revision this crate itself is restored when the
+# sub-crates move onto this root.

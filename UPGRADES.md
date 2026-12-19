@@ -1,5 +1,25 @@
 # Upgrades
 
+## translator 0.14.0 — on Signal 18.0.0 and Ethos Zero 52.0.1
+
+The root crate takes signal 18.0.0 (1ba7c85) and is regenerated at Ethos Zero
+52.0.1 (ffd49c2).
+
+- **Breaking, in Rust:** `translator::DIGEST`, `translator::identity::DIGEST`,
+  `translator::placement::DIGEST` and `translator::unix::DIGEST` are removed.
+  Each generated type bears its own `::signal::Contracted`, read as
+  `Contracted::CONTRACT_DIGEST`.
+- The patch that made `translator` at ec49803 this crate within the workspace
+  is removed for this release, and translator-client, translator-contract and
+  translator-serving are out of the workspace (`exclude`): they keep their pins
+  (signal f8483cd, nexus 7708f8f, translator ec49803) and their generation at
+  Ethos Zero 41.0.0, and Signal 16 cannot share a graph with Signal 18, since
+  signal links one native name. They are unchanged at this release and
+  unchecked here; they rejoin, with the patch, when they move onto this root.
+
+To upgrade, repin translator 0.14.0 with signal 18.0.0, and replace every read
+of a translator `DIGEST` with the type's `Contracted::CONTRACT_DIGEST`.
+
 ## translator-contract 0.6.0 — a call's return is read to signal's own maximum
 
 From vision nexus 1.4.0, The bounds of serving.

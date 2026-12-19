@@ -394,12 +394,5 @@ pub use placement::{
     Place, PlaceName, PlacePreparationError, Preparable, Prepared, Runtime, State,
 };
 
-/// The digest of this crate's root, the path a contract imports as
-/// `:shared_translator:`. The root re-exports the types of three namespaces,
-/// so its digest composes the three: placement's, then identity's, then
-/// Signal's.
-pub const DIGEST: signal::ContractDigest =
-    signal::Handshake::composed(placement::DIGEST, &[identity::DIGEST, signal::DIGEST]);
-
 #[cfg(feature = "unix")]
 pub mod unix;

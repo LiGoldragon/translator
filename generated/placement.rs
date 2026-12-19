@@ -220,7 +220,120 @@ pub trait Preparable {
     ) -> core::result::Result<Prepared, crate::place_error::PlacePreparationError>;
 }
 #[rustfmt::skip]
-pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-1413462793561747844i64),
-    &[],
-);
+impl ::signal::Contracted for PlaceName {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-7931290518812141005i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Runtime {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-384966105664283313i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for State {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-8509234294179956566i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Place {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(5326550541065757726i64),
+        &[
+            <PlaceName as ::signal::Contracted>::CONTRACT_DIGEST,
+            <Runtime as ::signal::Contracted>::CONTRACT_DIGEST,
+            <State as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for NexusName {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-5120866942452191445i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for FilePath {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(1131740281984448708i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Reason {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-3322913560542584287i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for FileFault {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(5560312128658956719i64),
+        &[
+            <FilePath as ::signal::Contracted>::CONTRACT_DIGEST,
+            <Reason as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for PlaceFileRefusal {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-2834267803705652082i64),
+        &[
+            <Reason as ::signal::Contracted>::CONTRACT_DIGEST,
+            <FilePath as ::signal::Contracted>::CONTRACT_DIGEST,
+            <FileFault as ::signal::Contracted>::CONTRACT_DIGEST,
+            <FileFault as ::signal::Contracted>::CONTRACT_DIGEST,
+            <FileFault as ::signal::Contracted>::CONTRACT_DIGEST,
+            <FileFault as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for DatomFile {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-3641003081592834700i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for SignalFile {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(4324212048440636487i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Compilation {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(1050282459969926198i64),
+        &[
+            <DatomFile as ::signal::Contracted>::CONTRACT_DIGEST,
+            <SignalFile as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Configured {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-1112603176111633608i64),
+        &[
+            <SignalFile as ::signal::Contracted>::CONTRACT_DIGEST,
+            <PlaceFileRefusal as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Prepared {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(4762237793260602823i64),
+        &[],
+    );
+}

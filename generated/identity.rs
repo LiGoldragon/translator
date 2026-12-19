@@ -87,7 +87,70 @@ pub enum Principal {
     Peer(PeerId),
 }
 #[rustfmt::skip]
-pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-5060286458104727243i64),
-    &[],
-);
+impl ::signal::Contracted for UserId {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-4860284379300397900i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for GroupId {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-321057865859787514i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for ProcessId {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-1406953827299585132i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Caller {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(5152247813782787351i64),
+        &[
+            <ProcessId as ::signal::Contracted>::CONTRACT_DIGEST,
+            <UserId as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for PeerIdentity {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-3714076397760352894i64),
+        &[
+            <UserId as ::signal::Contracted>::CONTRACT_DIGEST,
+            <ProcessId as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for PeerId {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(8446112010778168860i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for PeerBinding {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-7174330859839664748i64),
+        &[
+            <PeerId as ::signal::Contracted>::CONTRACT_DIGEST,
+            <PeerIdentity as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Principal {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(6799624643350644378i64),
+        &[
+            <UserId as ::signal::Contracted>::CONTRACT_DIGEST,
+            <PeerId as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
