@@ -1,6 +1,6 @@
 [package]
 name = "translator-serving"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -29,7 +29,7 @@ rustix = { version = "1", features = ["process", "rand"] }
 shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "ec4980317a06b2d0c2d3430e6d4f9e6dd47c7eb0", default-features = false, features = ["unix"] }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "f8483cd7f8ad45ccf4067768bc8999a6b3ecfa6f", default-features = false }
 tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "rt", "signal"] }
-translator-contract = { path = "../contract", version = "0.5.0" }
+translator-contract = { path = "../contract", version = "0.6.0" }
 
 [dev-dependencies]
 futures-channel = { version = "0.3.34", default-features = false, features = ["std"] }

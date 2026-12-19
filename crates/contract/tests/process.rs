@@ -4,28 +4,28 @@ use std::time::{Duration, Instant};
 
 use nexus::{Rejection, Unobserved};
 use translator_contract::{
-    Argument, Arguments, Bounds, Emittable, OutputLimit, ProcessCall, ProcessOutcome, Program,
-    Returned, StandardInput, Timeout, Unfinished, Unstarted,
+    Argument, Arguments, Emittable, ProcessCall, ProcessOutcome, Program, Returned, StandardInput,
+    Timeout, Unfinished, Unstarted,
 };
 
-fn bounds(timeout: Duration, limit: i64) -> Bounds {
-    Bounds {
-        timeout: Timeout(i64::try_from(timeout.as_millis()).expect("test timeout")),
-        output_limit: OutputLimit(limit),
-    }
+/// Signal's own maximum, the bytes of a return that are read.
+const MAXIMUM: usize = signal::MAXIMUM_SIGNAL_BYTES;
+
+fn timeout(timeout: Duration) -> Timeout {
+    Timeout(i64::try_from(timeout.as_millis()).expect("test timeout"))
 }
 
-fn shell(script: &str, bounds: Bounds) -> ProcessOutcome {
-    fed(script, StandardInput::Null, bounds)
+fn shell(script: &str, timeout: Timeout) -> ProcessOutcome {
+    fed(script, StandardInput::Null, timeout)
 }
 
 /// The script run by the shell, reading `standard_input`.
-fn fed(script: &str, standard_input: StandardInput, bounds: Bounds) -> ProcessOutcome {
+fn fed(script: &str, standard_input: StandardInput, timeout: Timeout) -> ProcessOutcome {
     ProcessCall {
         program: Program("/bin/sh".into()),
         arguments: Arguments(vec![Argument("-c".into()), Argument(script.into())]),
         standard_input,
-        bounds,
+        timeout,
     }
     .called()
 }
@@ -46,7 +46,7 @@ fn returned(outcome: ProcessOutcome) -> Returned {
 fn captures_both_streams_within_one_joint_limit() {
     let returned = returned(shell(
         "printf out; printf err >&2",
-        bounds(Duration::from_secs(2), 6),
+        timeout(Duration::from_secs(2)),
     ));
     assert!(returned.status.success());
     assert_eq!(returned.stdout, b"out");
@@ -58,7 +58,7 @@ fn rapid_child_exit_still_drains_stderr() {
     for _ in 0..64 {
         let returned = returned(shell(
             "printf refusal >&2; exit 7",
-            bounds(Duration::from_secs(2), 64),
+            timeout(Duration::from_secs(2)),
         ));
         assert_eq!(returned.status.code(), Some(7));
         assert_eq!(returned.stderr, b"refusal");
@@ -69,7 +69,7 @@ fn rapid_child_exit_still_drains_stderr() {
 fn output_larger_than_one_read_is_kept_whole() {
     let returned = returned(shell(
         "head -c 300000 /dev/zero",
-        bounds(Duration::from_secs(5), 300_000),
+        timeout(Duration::from_secs(5)),
     ));
     assert!(returned.status.success());
     assert_eq!(returned.stdout.len(), 300_000);
@@ -80,7 +80,7 @@ fn a_program_that_closes_its_pipes_and_runs_on_is_waited_out() {
     let started = Instant::now();
     let returned = returned(shell(
         "exec >&- 2>&-; sleep 0.2; exit 3",
-        bounds(Duration::from_secs(5), 16),
+        timeout(Duration::from_secs(5)),
     ));
     assert_eq!(returned.status.code(), Some(3));
     assert!(started.elapsed() >= Duration::from_millis(200));
@@ -88,23 +88,73 @@ fn a_program_that_closes_its_pipes_and_runs_on_is_waited_out() {
 }
 
 #[test]
-fn crossing_joint_limit_kills_and_reaps_group() {
+fn a_return_of_exactly_the_maximum_is_returned_whole() {
+    let returned = returned(shell(
+        &format!("head -c {MAXIMUM} /dev/zero"),
+        timeout(Duration::from_secs(20)),
+    ));
+    assert!(returned.status.success());
+    assert_eq!(returned.stdout.len(), MAXIMUM);
+}
+
+#[test]
+fn both_streams_together_are_held_to_the_maximum() {
+    let half = MAXIMUM / 2;
+    let returned = returned(shell(
+        &format!("head -c {half} /dev/zero; head -c {half} /dev/zero >&2"),
+        timeout(Duration::from_secs(20)),
+    ));
+    assert_eq!(returned.stdout.len() + returned.stderr.len(), half * 2);
+}
+
+#[test]
+fn a_return_just_over_the_maximum_kills_and_reaps_group() {
     let started = Instant::now();
     let outcome = shell(
-        "printf 12345; printf 67890 >&2; sleep 30",
-        bounds(Duration::from_secs(5), 9),
+        &format!("head -c {} /dev/zero; sleep 30", MAXIMUM + 1),
+        timeout(Duration::from_secs(20)),
     );
     assert!(matches!(
         outcome,
         ProcessOutcome::Unfinished(Unfinished::OutputLimit)
     ));
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn both_streams_together_over_the_maximum_end_the_call() {
+    let half = MAXIMUM / 2;
+    let outcome = shell(
+        &format!(
+            "head -c {half} /dev/zero; head -c {} /dev/zero >&2; sleep 30",
+            half + 1
+        ),
+        timeout(Duration::from_secs(20)),
+    );
+    assert!(matches!(
+        outcome,
+        ProcessOutcome::Unfinished(Unfinished::OutputLimit)
+    ));
+}
+
+#[test]
+fn an_emitted_return_over_the_maximum_is_unanswered() {
+    let call = ProcessCall {
+        program: Program("/bin/sh".into()),
+        arguments: Arguments(vec![
+            Argument("-c".into()),
+            Argument(format!("head -c {} /dev/zero", MAXIMUM + 1)),
+        ]),
+        standard_input: StandardInput::Null,
+        timeout: timeout(Duration::from_secs(20)),
+    };
+    assert_eq!(call.emit().err(), Some(Unobserved::Unanswered));
 }
 
 #[test]
 fn deadline_kills_group_with_background_child_holding_pipes() {
     let started = Instant::now();
-    let outcome = shell("sleep 30 & wait", bounds(Duration::from_millis(50), 1024));
+    let outcome = shell("sleep 30 & wait", timeout(Duration::from_millis(50)));
     assert!(matches!(
         outcome,
         ProcessOutcome::Unfinished(Unfinished::Deadline)
@@ -118,7 +168,7 @@ fn a_program_that_does_not_start_is_told_from_one_that_ran() {
         program: Program("/definitely/not/a/program".into()),
         arguments: Arguments(Vec::new()),
         standard_input: StandardInput::Null,
-        bounds: bounds(Duration::from_secs(1), 1),
+        timeout: timeout(Duration::from_secs(1)),
     }
     .called();
     assert!(matches!(
@@ -129,11 +179,11 @@ fn a_program_that_does_not_start_is_told_from_one_that_ran() {
 
 #[test]
 fn an_emitted_call_is_its_return_or_how_it_went_unobserved() {
-    let call = |program: &str, script: &str, timeout: Duration| ProcessCall {
+    let call = |program: &str, script: &str, duration: Duration| ProcessCall {
         program: Program(program.into()),
         arguments: Arguments(vec![Argument("-c".into()), Argument(script.into())]),
         standard_input: StandardInput::Null,
-        bounds: bounds(timeout, 1024),
+        timeout: timeout(duration),
     };
     let returned = call("/bin/sh", "exit 3", Duration::from_secs(5))
         .emit()
@@ -154,25 +204,12 @@ fn an_emitted_call_is_its_return_or_how_it_went_unobserved() {
 }
 
 #[test]
-fn bounds_that_name_no_end_or_no_output_call_nothing() {
-    for bounds in [
-        Bounds {
-            timeout: Timeout(0),
-            output_limit: OutputLimit(1),
-        },
-        Bounds {
-            timeout: Timeout(-1),
-            output_limit: OutputLimit(1),
-        },
-        Bounds {
-            timeout: Timeout(1000),
-            output_limit: OutputLimit(0),
-        },
-    ] {
-        let outcome = shell("exit 0", bounds);
+fn a_timeout_that_names_no_end_calls_nothing() {
+    for timeout in [Timeout(0), Timeout(-1)] {
+        let outcome = shell("exit 0", timeout);
         assert!(matches!(
             outcome,
-            ProcessOutcome::Unstarted(Unstarted::Bounds)
+            ProcessOutcome::Unstarted(Unstarted::Timeout)
         ));
     }
 }
@@ -190,7 +227,7 @@ fn termination_leaves_a_process_outside_the_owned_group_alive() {
     let mut command = Command::new("sleep");
     command.arg("30").process_group(0);
     let mut sentinel = Sentinel(command.spawn().expect("start outside sentinel"));
-    let outcome = shell("sleep 30 & wait", bounds(Duration::from_millis(50), 1024));
+    let outcome = shell("sleep 30 & wait", timeout(Duration::from_millis(50)));
 
     assert!(matches!(
         outcome,
@@ -204,7 +241,7 @@ fn a_program_reads_the_text_on_its_standard_input() {
     let returned = returned(fed(
         "cat",
         StandardInput::Text("one request".into()),
-        bounds(Duration::from_secs(2), 64),
+        timeout(Duration::from_secs(2)),
     ));
     assert!(returned.status.success());
     assert_eq!(returned.stdout, b"one request");
@@ -213,11 +250,7 @@ fn a_program_reads_the_text_on_its_standard_input() {
 #[test]
 fn a_program_given_no_input_reads_its_end_at_once() {
     for standard_input in [StandardInput::Null, StandardInput::Text(String::new())] {
-        let returned = returned(fed(
-            "cat",
-            standard_input,
-            bounds(Duration::from_secs(2), 64),
-        ));
+        let returned = returned(fed("cat", standard_input, timeout(Duration::from_secs(2))));
         assert!(returned.status.success());
         assert!(returned.stdout.is_empty());
     }
@@ -229,7 +262,7 @@ fn a_text_larger_than_a_pipe_is_written_whole_while_its_output_is_read() {
     let returned = returned(fed(
         "cat",
         StandardInput::Text(text.clone()),
-        bounds(Duration::from_secs(5), 320_000),
+        timeout(Duration::from_secs(5)),
     ));
     assert!(returned.status.success());
     assert_eq!(returned.stdout.len(), text.len());
@@ -242,7 +275,7 @@ fn a_program_that_ends_without_reading_its_input_has_failed_nothing() {
         let returned = returned(fed(
             "exit 4",
             StandardInput::Text(long_text()),
-            bounds(Duration::from_secs(2), 64),
+            timeout(Duration::from_secs(2)),
         ));
         assert_eq!(returned.status.code(), Some(4));
     }
@@ -254,7 +287,7 @@ fn a_program_that_closes_its_input_and_runs_on_is_waited_out() {
     let returned = returned(fed(
         "exec <&-; sleep 0.2; printf done",
         StandardInput::Text(long_text()),
-        bounds(Duration::from_secs(5), 64),
+        timeout(Duration::from_secs(5)),
     ));
     assert!(returned.status.success());
     assert_eq!(returned.stdout, b"done");
@@ -267,7 +300,7 @@ fn a_program_that_reads_part_of_its_input_keeps_what_it_wrote() {
     let returned = returned(fed(
         "head -c 7",
         StandardInput::Text(long_text()),
-        bounds(Duration::from_secs(2), 64),
+        timeout(Duration::from_secs(2)),
     ));
     assert!(returned.status.success());
     assert_eq!(returned.stdout, b"request");
@@ -279,7 +312,7 @@ fn the_deadline_ends_a_program_that_leaves_its_input_unread() {
     let outcome = fed(
         "sleep 30",
         StandardInput::Text(long_text()),
-        bounds(Duration::from_millis(50), 64),
+        timeout(Duration::from_millis(50)),
     );
     assert!(matches!(
         outcome,

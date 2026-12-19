@@ -121,9 +121,11 @@ socket answers bears `Answered`, the contract's output or the
 `NexusFailure`. `ProcessCall` is the one call
 every translator can make, a `Program` with its `Arguments` and its
 `StandardInput`, `Null` or one `Text` written to the program and then closed,
-within its `Bounds`, a `Timeout` in milliseconds and an `OutputLimit` in
-bytes over both output pipes; a Nexus puts the program and the bounds in its
-own emission, and the translator makes the call of them. Under the `process`
+within its `Timeout` in milliseconds; what it returns on both output pipes is
+kept to signal's own maximum, `MAXIMUM_SIGNAL_BYTES`, and a return that
+outgrows it is `Unanswered`, with no more of it held; a Nexus puts the
+program and the timeout in its own emission, and the translator makes the
+call of them. Under the `process`
 feature, which a translator turns on, a `ProcessCall` is `Emittable`, its
 outcome the `Returned`, `Rejected.Unadmitted` when no program ran and
 `Unanswered` when one ran and returned nothing. `ProcessCall::called` runs

@@ -2,7 +2,7 @@
 //!
 //! One call runs one program as a process group of its own, reading nothing
 //! or the one text the call carries, and keeps what it wrote on both pipes
-//! while the two together stay within the output limit. The call waits on
+//! while the two together stay within signal's own maximum. The call waits on
 //! events: the input able to take more of its text, a pipe with something to
 //! read or closed, the program's end, the deadline. A program that ends or
 //! closes its input before the text is written whole has failed nothing: the
@@ -23,7 +23,9 @@ use nix::unistd::Pid;
 
 use nexus::{Rejection, Unobserved};
 
-use crate::generated::{Bounds, Emittable, ProcessCall, StandardInput};
+use signal::MAXIMUM_SIGNAL_BYTES;
+
+use crate::generated::{Emittable, ProcessCall, StandardInput, Timeout};
 
 /// What a called program returned: how it ended, and what it wrote.
 #[derive(Debug)]
@@ -36,8 +38,8 @@ pub struct Returned {
 /// Why no program ran.
 #[derive(Debug)]
 pub enum Unstarted {
-    /// The bounds name no moment to end at, or no output to keep.
-    Bounds,
+    /// The timeout names no moment to end at.
+    Timeout,
     /// The program did not start.
     Spawn(std::io::Error),
 }
@@ -52,7 +54,7 @@ pub enum Unfinished {
     Wait(std::io::Error),
     /// The deadline came first.
     Deadline,
-    /// Both pipes together crossed the output limit.
+    /// Both pipes together outgrew signal's own maximum.
     OutputLimit,
 }
 
@@ -88,8 +90,8 @@ impl ProcessCall {
     /// The call made, and how far it got: what the program returned, or
     /// what kept it from running or from returning.
     pub fn called(&self) -> ProcessOutcome {
-        let Some(limits) = self.bounds.limits() else {
-            return ProcessOutcome::Unstarted(Unstarted::Bounds);
+        let Some(limits) = self.timeout.limits() else {
+            return ProcessOutcome::Unstarted(Unstarted::Timeout);
         };
         let mut command = Command::new(&self.program.0);
         command
@@ -125,7 +127,9 @@ impl ProcessCall {
     }
 }
 
-/// The bounds of one call, as the moment it ends at and the bytes it keeps.
+/// The bounds of one call, as the moment it ends at and the bytes it keeps:
+/// as many as one Signal may carry, signal's own maximum, so a return that
+/// grows past what could be answered is not held.
 struct Limits {
     deadline: Instant,
     output: usize,
@@ -133,21 +137,19 @@ struct Limits {
 
 trait Bounding {
     /// The limits of a call beginning now: `None` when the timeout is not
-    /// positive or reaches past what the clock can name, or the output limit
-    /// is not positive.
+    /// positive or reaches past what the clock can name.
     fn limits(&self) -> Option<Limits>;
 }
 
-impl Bounding for Bounds {
+impl Bounding for Timeout {
     fn limits(&self) -> Option<Limits> {
-        let timeout = Duration::from_millis(u64::try_from(self.timeout.0).ok()?);
-        let output = usize::try_from(self.output_limit.0).ok()?;
-        if timeout.is_zero() || output == 0 {
+        let timeout = Duration::from_millis(u64::try_from(self.0).ok()?);
+        if timeout.is_zero() {
             return None;
         }
         Some(Limits {
             deadline: Instant::now().checked_add(timeout)?,
-            output,
+            output: MAXIMUM_SIGNAL_BYTES,
         })
     }
 }

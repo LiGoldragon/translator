@@ -86,23 +86,6 @@ pub enum StandardInput {
 )]
 pub struct Timeout(pub i64);
 #[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
-pub struct OutputLimit(pub i64);
-#[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
-pub struct Bounds {
-    pub timeout: Timeout,
-    pub output_limit: OutputLimit,
-}
-#[rustfmt::skip]
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
     feature = "datom",
@@ -112,7 +95,7 @@ pub struct ProcessCall {
     pub program: Program,
     pub arguments: Arguments,
     pub standard_input: StandardInput,
-    pub bounds: Bounds,
+    pub timeout: Timeout,
 }
 #[rustfmt::skip]
 pub trait Emittable {
@@ -137,6 +120,6 @@ pub trait Enveloping: Sized {
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(8074150302955094714i64),
+    ::signal::ContractDigest(-5400281567683302616i64),
     &[::nexus::DIGEST],
 );

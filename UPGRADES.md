@@ -1,5 +1,23 @@
 # Upgrades
 
+## translator-contract 0.6.0 — a call's return is read to signal's own maximum
+
+From vision nexus 1.4.0, The bounds of serving.
+
+- **`ProcessCall` is `{ Program Arguments StandardInput Timeout }`.**
+  `Bounds` and `OutputLimit` are gone from the contract and its re-exports.
+- **The bytes of a return that are read are signal's own maximum,
+  `signal::MAXIMUM_SIGNAL_BYTES`.** A return that outgrows it ends
+  `Unfinished::OutputLimit`, which `emit` maps to `Unanswered`, and no more
+  of it is held. `Unstarted::Bounds` is `Unstarted::Timeout`, for a timeout
+  that is not positive.
+- translator-serving 0.14.0 takes translator-contract 0.6.0; nothing else in
+  it changes.
+
+To upgrade, repin translator-contract and translator-serving together at
+this release; a consumer drops its `OutputLimit` and `Bounds`, and puts its
+`Timeout` in the `ProcessCall` itself.
+
 ## translator-contract 0.5.0 and translator-serving 0.13.0 — emit returns Result
 
 From vision translator 0.2.0, The gate and How a call ends.
