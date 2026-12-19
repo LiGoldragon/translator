@@ -13,12 +13,6 @@
 //! no translator: every
 //! value its call is made with, the Nexus keeps and sends inside it.
 //!
-//! The call a Nexus socket answers bears [`Enveloping`], one input of a
-//! contract with the Caller it came from, and what the socket answers it
-//! with bears [`Answered`], the contract's output or the [`NexusFailure`].
-//! The call names its Caller's type itself, so this crate takes nothing from
-//! the translator crate that declares it.
-//!
 //! [`ProcessCall`] is the one call every translator can make: a [`Program`]
 //! with its [`Arguments`] and its [`StandardInput`], nothing or one text,
 //! within its [`Timeout`]. What it returns is kept to signal's own maximum,
@@ -40,9 +34,6 @@ mod generated;
 #[cfg(feature = "process")]
 mod process;
 
-pub use generated::{
-    Answered, Argument, Arguments, Emittable, Enveloping, NexusFailure, ProcessCall, Program,
-    StandardInput, Timeout,
-};
+pub use generated::{Argument, Arguments, Emittable, ProcessCall, Program, StandardInput, Timeout};
 #[cfg(feature = "process")]
 pub use process::{ProcessOutcome, Returned, Unfinished, Unstarted};

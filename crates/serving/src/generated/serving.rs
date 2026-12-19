@@ -184,8 +184,10 @@ pub trait TranslatorServing {
 }
 #[rustfmt::skip]
 pub trait Translating: crate::translating::Translator {
-    type PublicCall: translator_contract::Enveloping;
-    type MetaCall: translator_contract::Enveloping;
+    type PublicInput;
+    type PublicOutput;
+    type MetaInput;
+    type MetaOutput;
     type Emission: crate::calling::EmissionRestoring + translator_contract::Emittable;
 }
 #[rustfmt::skip]

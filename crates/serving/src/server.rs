@@ -7,22 +7,22 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::Arc;
 
-use nexus::{Acknowledging, Listening as ListeningInput, ListeningQuery};
+use nexus::{MetaQuery, MetaResponse};
 use nexus_exchange::{AdmissionAccess, Named, RetryingAccept, UnixAdmission};
 use nexus_querying::{Patience, Querying};
 use nexus_serving::{BootstrapReturn, OwnedListener, SocketBinding, SocketPaths};
 use shared_translator::placement::Place;
 use signal::{Delivery, FrameCapacity};
 
+use crate::Translating;
 use crate::bootstrap::TranslatorStartup;
 use crate::budget::ValidTextBudget;
 use crate::calling::NexusCalling;
 use crate::connection::{Connection, ConnectionServing};
 use crate::error::TranslatorError;
-use crate::generated::EmissionAnswering;
 use crate::generated::Endpoint;
 pub use crate::generated::TranslatorServing;
-use crate::translating::{MetaTranslating, PublicTranslating, Translator};
+use crate::translating::Translator;
 
 /// Both translator sockets of the place the bootstrap names are bound, the
 /// meta socket served on a thread of its own and the ordinary socket on this
@@ -30,9 +30,9 @@ use crate::translating::{MetaTranslating, PublicTranslating, Translator};
 /// failing ends the process.
 impl<T> TranslatorServing for T
 where
-    T: PublicTranslating + MetaTranslating + EmissionAnswering,
-    T::MetaCall: ListeningQuery,
-    T::MetaResponse: Acknowledging,
+    T: Translating,
+    for<'a> Connection<'a, T>: ConnectionServing,
+    MetaQuery<T::MetaInput, T::MetaOutput>: NexusCalling<MetaResponse<T::MetaOutput>>,
 {
     fn serve<Startup: Into<TranslatorStartup>>(
         translator: Self,
@@ -61,7 +61,7 @@ where
         });
         std::thread::spawn(move || {
             let Err(error) =
-                announce::<T::MetaCall, T::MetaResponse>(&paths.meta, admission, launcher);
+                announce::<T::MetaInput, T::MetaOutput>(&paths.meta, admission, launcher);
             let title = T::Component::title().0;
             eprintln!("{title} translator readiness exchange failed: {error}");
             std::process::exit(1);
@@ -73,14 +73,13 @@ where
 /// Keep the readiness exchange open while the Nexus serves it. The
 /// translator can bind first; a pathname not yet listening is retried with
 /// the bootstrap retry delay. EOF makes the next connection a new Listening.
-fn announce<Query, Response>(
+fn announce<Input, Output>(
     socket: &Path,
     admission: UnixAdmission,
     mut launcher: Option<BootstrapReturn>,
 ) -> Result<Infallible, TranslatorError>
 where
-    Query: ListeningQuery + NexusCalling<Response>,
-    Response: Acknowledging,
+    MetaQuery<Input, Output>: NexusCalling<MetaResponse<Output>>,
 {
     loop {
         let stream = match UnixStream::connect(socket) {
@@ -96,14 +95,14 @@ where
             }
             Err(error) => return Err(TranslatorError::Io(error)),
         };
-        let mut exchange = Query::listening(ListeningInput {}).opened(
+        let mut exchange = MetaQuery::<Input, Output>::listening().opened(
             stream,
             Patience::Progress(admission.deadline()),
             FrameCapacity::default(),
         )?;
         if !matches!(
             exchange.delivery()?,
-            Some(Delivery::Answer(answer)) if answer.is_acknowledged()
+            Some(Delivery::Answer(MetaResponse::Acknowledged(_)))
         ) {
             return Err(TranslatorError::Signal(
                 "Listening was not acknowledged".into(),
@@ -141,7 +140,8 @@ impl<T> Clone for Listening<T> {
 
 impl<T> Listening<T>
 where
-    T: PublicTranslating + MetaTranslating + EmissionAnswering,
+    T: Translator,
+    for<'a> Connection<'a, T>: ConnectionServing,
 {
     /// Accepts every connection to `listener`, each served on a thread of its
     /// own, until accepting fails for good.

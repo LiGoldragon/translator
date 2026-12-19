@@ -3,7 +3,6 @@
 use nexus_exchange::ExchangeError;
 use nexus_exchange::lane::TransportError;
 use shared_translator::FrameError;
-use translator_contract::NexusFailure;
 
 use crate::generated::LaunchFailure;
 
@@ -23,6 +22,8 @@ pub enum TranslatorError {
     /// The exchange with the Nexus failed: its own error, kept whole.
     Exchange(ExchangeError),
     Signal(String),
+    /// A meta input read from text is answered only with a meta output.
+    UnexpectedAcknowledgement,
     /// The request came on a socket that does not carry its lane, and was
     /// refused before it was read.
     LaneUnavailable,
@@ -43,12 +44,6 @@ impl From<ExchangeError> for TranslatorError {
             ExchangeError::Frame(error) => Self::Frame(error),
             other => Self::Exchange(other),
         }
-    }
-}
-
-impl From<NexusFailure> for TranslatorError {
-    fn from(failure: NexusFailure) -> Self {
-        Self::Signal(failure.0)
     }
 }
 

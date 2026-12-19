@@ -76,15 +76,16 @@ launcher. `TranslatorBootstrap` is the frame the pair launcher writes on its
 standard input (`BootstrapReading`), its text limits the budget all text is
 read within, which the launcher takes from its configuration;
 `TranslatorServing::serve` binds both translator sockets and serves each
-connection on a thread, keeping nobody out: the caller from SO_PEERCRED.
+connection on a thread. The host decides who can connect; the translator
+looks up no caller and sends none.
 The translator keeps nothing: every value a person sets is the Nexus's,
 kept in its Matrix, and reaches the translator inside the emission that
 needs it. Ordinary and meta text alike is read within the bootstrap's
-budget, carried whole to the Nexus's socket as its call with the Caller, on
-a connection of its own, for every exchange is one connection, dialed by
-the side that begins it, and every answer of its exchange written back as
-text until the Nexus ends
-it, then `Ended`, or `Failed` with what ended it. Every exchange ends, a
+budget and carried as its Signal. The meta socket's shared wire wraps the
+Nexus's own input and output, and its readiness words are not parsed as text.
+Every exchange is one connection, dialed by the side that begins it. Each
+Nexus output is written back as text until the Nexus ends the exchange,
+then `Ended`, or `Failed` with what ended it. Every exchange ends, a
 one-answer exchange after its answer as a subscription after its last
 frame, so the translator needs no knowledge of which answer is a frame. An
 emission is answered with its outcome, or, refused before the call, `Failed`
@@ -113,16 +114,11 @@ A dependent service can order itself after the notify unit and dial once.
 The receiver that waits for the launcher datagram is a test fixture, not a
 shipped client.
 
-A translator implements `Translator`, `PublicTranslating`,
-`MetaTranslating` and `EmissionAnswering` for its own type, or, where its
-Nexus's contracts bear the traits of `translator-contract`, `Translator` and
-`Translating` alone: it names its Nexus, then its two calls and its emission,
-the serving implements the other three for it, and its `main` is
-`TranslatorRunning::run`. `Translating` and `TranslatorRunning` are declared
-in the serving's Ethos, as its other traits are; what a lane needs of a call
-or an emission beyond what Ethos says, its input read from text, its output
-written as text, its outcome sent as Signal, is asked where the serving
-implements the lane.
+A translator implements `Translator` to name its Nexus, then `Translating`
+to name the inputs and outputs of its two Signals and its emission. Its
+main is `TranslatorRunning::run`. `Translating` and `TranslatorRunning`
+are declared in the serving's Ethos. The serving reads each input from
+text and writes each output to text; it sends each emission outcome as Signal.
 
 `translator-contract` is what a Nexus's own contracts bear, so the serving
 carries them and a translator writes each emission's own way of being
@@ -134,10 +130,7 @@ program could not be run, `Unanswered` when its return could not be read);
 the serving answers a rejection as `Failed` and leaves an unanswered emission
 unanswered, so the Nexus reads the same `Unobserved`. It takes no
 translator, for every value its call is made with is the Nexus's and comes
-inside it. The call a Nexus socket answers bears `Enveloping`, one input of
-a contract with its Caller, whose type the call names itself, and what the
-socket answers bears `Answered`, the contract's output or the
-`NexusFailure`. `ProcessCall` is the one call
+inside it. `ProcessCall` is the one call
 every translator can make, a `Program` with its `Arguments` and its
 `StandardInput`, `Null` or one `Text` written to the program and then closed,
 within its `Timeout` in milliseconds; what it returns on both output pipes is

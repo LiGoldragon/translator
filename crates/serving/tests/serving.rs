@@ -1,30 +1,25 @@
-//! A translator that writes only its bodies is served whole: ordinary and
-//! meta text alike is carried to its Nexus whole, with the Caller, and
-//! answered as text until the Nexus ends the exchange, and each refusal is
-//! answered before anything is read. The translator keeps no settings of its
-//! own.
+//! The translator carries the Nexus's own text queries and answers, with
+//! the shared readiness wire around meta alone. It keeps no settings of its own.
 
 #![cfg(feature = "text")]
 
-use std::io::ErrorKind;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use nexus::Unobserved;
+use nexus::{Acknowledged, MetaQuery, MetaResponse, Unobserved};
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{AdmissionAccess, ComponentName, ComponentTitle, Named, UnixAdmission};
 use nexus_serving::{OwnedListener, SocketBinding};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
-use shared_translator::{Caller, ProcessId};
 use signal::{
-    ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameError,
-    FrameReading, FrameWriting, Greeting, Restorable, Signal, Signalizable,
+    ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameReading,
+    FrameWriting, Greeting, Restorable, Signal, Signalizable,
 };
+use translator_contract::Emittable;
 use translator_serving::{
-    Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, MetaTranslating,
-    NexusFailure, NodeLimit, PairReading, Pairing, PublicTranslating, Rejection, TextLimits,
-    Translator, ValidTextBudget,
+    Connection, ConnectionServing, DepthLimit, Endpoint, NodeLimit, PairReading, Pairing,
+    Rejection, TextLimits, Translating, Translator, ValidTextBudget,
 };
 
 const LIMIT: usize = 4096;
@@ -59,25 +54,20 @@ enum Reply {
     Refused(i64),
 }
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
-struct Call {
-    caller: Caller,
-    query: Query,
-}
-
-impl Contracted for Call {
+impl Contracted for Query {
     const CONTRACT_DIGEST: signal::ContractDigest =
-        signal::Handshake::of_source("Signal [] [ Call.{ Caller Query } ] [] []").contract_digest;
+        signal::Handshake::of_source("Signal [] [ Count.Integer Follow ] [] []").contract_digest;
 }
 
-impl Greeting for Call {
-    const GREETING: signal::ContractDigest = <Call as Contracted>::CONTRACT_DIGEST;
+impl Contracted for Reply {
+    const CONTRACT_DIGEST: signal::ContractDigest =
+        signal::Handshake::of_source("Signal [] [] [ Counted.Integer Refused.Integer ] []")
+            .contract_digest;
 }
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
-enum Response {
-    Answered(Reply),
-    Failed(String),
+impl Greeting for Query {
+    const GREETING: signal::ContractDigest =
+        signal::Handshake::composed(Self::CONTRACT_DIGEST, &[Reply::CONTRACT_DIGEST]);
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
@@ -111,45 +101,19 @@ impl Translator for CounterTranslator {
     type Component = Counter;
 }
 
-impl PublicTranslating for CounterTranslator {
+impl Translating for CounterTranslator {
     type PublicInput = Query;
     type PublicOutput = Reply;
-    type PublicCall = Call;
-    type PublicResponse = Response;
-
-    fn public_call(caller: Caller, query: Query) -> Call {
-        Call { caller, query }
-    }
-
-    fn public_answered(response: Response) -> Result<Reply, NexusFailure> {
-        match response {
-            Response::Answered(reply) => Ok(reply),
-            Response::Failed(message) => Err(NexusFailure(message)),
-        }
-    }
-}
-
-impl MetaTranslating for CounterTranslator {
     type MetaInput = Query;
     type MetaOutput = Reply;
-    type MetaCall = Call;
-    type MetaResponse = Response;
-
-    fn meta_call(caller: Caller, query: Query) -> Call {
-        Call { caller, query }
-    }
-
-    fn meta_answered(response: Response) -> Result<Reply, NexusFailure> {
-        Self::public_answered(response)
-    }
+    type Emission = Ping;
 }
 
-impl EmissionAnswering for CounterTranslator {
-    type Emission = Ping;
+impl Emittable for Ping {
     type Outcome = Pong;
 
-    fn emitted(&self, emission: Ping) -> Result<Pong, Unobserved> {
-        match emission {
+    fn emit(&self) -> Result<Pong, Unobserved> {
+        match self {
             Ping::Accepted => Ok(Pong::Pong),
             Ping::Refused => Err(Unobserved::Rejected(Rejection::Unadmitted)),
             Ping::Lost => Err(Unobserved::Unanswered),
@@ -268,61 +232,53 @@ fn answered(frames: &[Frame]) -> Vec<&str> {
 }
 
 /// One exchange of a Nexus socket, as the Nexus answers it.
-enum Answering {
-    /// Each response, then the exchange's end.
+enum Answering<Response> {
     Ended(Vec<Response>),
-    /// Each response, then the connection closed with no end.
     Closed(Vec<Response>),
-    /// Each response, then the end once `release` is received.
     Held(Vec<Response>, std::sync::mpsc::Receiver<()>),
 }
 
-/// A Nexus socket `socket` in `runtime` that greets one connection, checks
-/// that its one query carries `expected` from this process, and answers it
-/// as `answering` says.
-fn nexus_at(
+/// Checks the exchange against its typed wire, without a translator adapter
+/// on the other end that might make a shared mistake.
+fn nexus_at<Query, Response>(
     runtime: &Path,
     socket: &str,
     expected: Query,
-    answering: Answering,
-) -> std::thread::JoinHandle<()> {
+    answering: Answering<Response>,
+) -> std::thread::JoinHandle<()>
+where
+    Query: Greeting + Send + std::fmt::Debug + PartialEq + 'static,
+    Response: Send + 'static,
+    Dispatch<Query>: rkyv::Archive,
+    Signal<Dispatch<Query>>: Restorable<Dispatch<Query>>,
+    Delivery<Response>: Signalizable,
+{
     let listener = UnixListener::bind(runtime.join(socket)).expect("Nexus socket");
     std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("translator connection");
         let capacity = FrameCapacity::from(LIMIT);
         let read = |stream: &mut UnixStream| {
-            Signal::<Dispatch<Call>>::from(Vec::from(stream.read_frame(capacity).expect("frame")))
+            Signal::<Dispatch<Query>>::from(Vec::from(stream.read_frame(capacity).expect("frame")))
                 .restore()
                 .expect("dispatch")
+        };
+        let deliver = |stream: &mut UnixStream, delivery: Delivery<Response>| {
+            stream.write_frame(&delivery.signalize().expect("delivery"), capacity)
         };
         let Dispatch::Greet(greeting) = read(&mut stream) else {
             panic!("the translator greets first");
         };
-        stream
-            .write_frame(
-                &Delivery::<Response>::Greeted(Call::receipt(&greeting))
-                    .signalize()
-                    .expect("receipt"),
-                capacity,
-            )
-            .expect("receipt frame");
-        let Dispatch::Query(call) = read(&mut stream) else {
+        assert_eq!(greeting.contract_digest, Query::GREETING);
+        deliver(&mut stream, Delivery::Greeted(Query::receipt(&greeting))).expect("greeted");
+        let Dispatch::Query(query) = read(&mut stream) else {
             panic!("the translator puts its query");
         };
-        assert_eq!(call.query, expected);
-        assert_eq!(
-            call.caller.process_id,
-            ProcessId(i64::from(std::process::id()))
-        );
-        let deliver = |stream: &mut UnixStream, delivery: Delivery<Response>| {
-            stream.write_frame(&delivery.signalize().expect("delivery"), capacity)
-        };
+        assert_eq!(query, expected);
         let (responses, ending) = match answering {
             Answering::Ended(responses) => (responses, Some(None)),
             Answering::Closed(responses) => (responses, None),
             Answering::Held(responses, release) => (responses, Some(Some(release))),
         };
-        let failed = matches!(responses.last(), Some(Response::Failed(_)));
         for response in responses {
             deliver(&mut stream, Delivery::Answer(response)).expect("answer frame");
         }
@@ -330,19 +286,12 @@ fn nexus_at(
             if let Some(release) = release {
                 release.recv().expect("released");
             }
-            // A typed failure ends the translator's call. Its close can reach
-            // this socket before the Nexus writes the exchange's final frame.
-            match deliver(&mut stream, Delivery::End(Conclusion::Completed)) {
-                Err(FrameError::Io(error)) if failed && error.kind() == ErrorKind::BrokenPipe => {}
-                result => result.expect("end frame"),
-            }
+            deliver(&mut stream, Delivery::End(Conclusion::Completed)).expect("end frame");
         }
     })
 }
 
-/// The public socket of a counter Nexus, ending its one exchange after
-/// `responses`, as every exchange ends.
-fn nexus(runtime: &Path, expected: Query, responses: Vec<Response>) -> std::thread::JoinHandle<()> {
+fn nexus(runtime: &Path, expected: Query, responses: Vec<Reply>) -> std::thread::JoinHandle<()> {
     nexus_at(
         runtime,
         "counter.sock",
@@ -357,13 +306,9 @@ fn refusal(frame: &Frame) -> &str {
 }
 
 #[test]
-fn a_query_is_carried_with_its_caller_and_answered_as_text_then_ended() {
+fn a_query_crosses_as_the_bare_public_signal_and_its_answer_returns_as_text() {
     let directory = fixture("once");
-    let answering = nexus(
-        &directory,
-        Query::Count(3),
-        vec![Response::Answered(Reply::Counted(6))],
-    );
+    let answering = nexus(&directory, Query::Count(3), vec![Reply::Counted(6)]);
     let frames = served(&directory, Endpoint::Public, Lane::PublicText, b"Count.3");
     answering.join().expect("Nexus");
     assert_eq!(answered(&frames), ["Counted.6"]);
@@ -376,10 +321,7 @@ fn every_answer_is_written_back_until_the_nexus_ends_the_exchange() {
     let answering = nexus(
         &directory,
         Query::Follow,
-        vec![
-            Response::Answered(Reply::Counted(1)),
-            Response::Answered(Reply::Counted(2)),
-        ],
+        vec![Reply::Counted(1), Reply::Counted(2)],
     );
     let frames = served(&directory, Endpoint::Public, Lane::PublicText, b"Follow");
     answering.join().expect("Nexus");
@@ -393,11 +335,7 @@ fn every_answer_is_written_back_until_the_nexus_ends_the_exchange() {
 #[test]
 fn a_refused_subscription_ends_and_the_client_returns_after_its_refusal() {
     let directory = fixture("refused");
-    let answering = nexus(
-        &directory,
-        Query::Follow,
-        vec![Response::Answered(Reply::Refused(9))],
-    );
+    let answering = nexus(&directory, Query::Follow, vec![Reply::Refused(9)]);
     let fixture = fixture_at(&directory);
     let listener =
         UnixListener::bind(directory.join("counter-translator.sock")).expect("translator socket");
@@ -432,7 +370,7 @@ fn a_nexus_that_closes_before_the_end_is_answered_as_a_failure() {
         &directory,
         "counter.sock",
         Query::Count(3),
-        Answering::Closed(vec![Response::Answered(Reply::Counted(6))]),
+        Answering::Closed(vec![Reply::Counted(6)]),
     );
     let frames = served(&directory, Endpoint::Public, Lane::PublicText, b"Count.3");
     answering.join().expect("Nexus");
@@ -442,25 +380,6 @@ fn a_nexus_that_closes_before_the_end_is_answered_as_a_failure() {
         refusal(&frames[1]).contains("ClosedBeforeEnd"),
         "{frames:?}"
     );
-    std::fs::remove_dir_all(directory).expect("fixture cleanup");
-}
-
-#[test]
-fn the_nexuss_failure_is_answered_as_a_failure() {
-    let directory = fixture("failure");
-    let answering = nexus(
-        &directory,
-        Query::Count(3),
-        vec![Response::Failed("no such count".into())],
-    );
-    let answer = only(served(
-        &directory,
-        Endpoint::Public,
-        Lane::PublicText,
-        b"Count.3",
-    ));
-    answering.join().expect("Nexus");
-    assert_eq!(refusal(&answer), "Signal(\"no such count\")");
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }
 
@@ -563,12 +482,45 @@ fn meta_text_is_carried_to_the_nexuss_meta_socket_whole() {
     let answering = nexus_at(
         &directory,
         "counter-meta.sock",
-        Query::Count(4),
-        Answering::Ended(vec![Response::Answered(Reply::Counted(4))]),
+        MetaQuery::<_, Reply>::Input(Query::Count(4)),
+        Answering::Ended(vec![MetaResponse::Output(Reply::Counted(4))]),
     );
     let frames = served(&directory, Endpoint::Meta, Lane::MetaText, b"Count.4");
     answering.join().expect("Nexus");
     assert_eq!(answered(&frames), ["Counted.4"]);
+    std::fs::remove_dir_all(directory).expect("fixture cleanup");
+}
+
+#[test]
+fn meta_cli_cannot_send_listening_or_open_a_nexus_exchange() {
+    let directory = fixture("not-listening");
+    let socket = UnixListener::bind(directory.join("counter-meta.sock")).expect("meta socket");
+    socket.set_nonblocking(true).expect("nonblocking");
+    let answer = only(served(
+        &directory,
+        Endpoint::Meta,
+        Lane::MetaText,
+        b"Listening",
+    ));
+    assert!(refusal(&answer).starts_with("Unreadable("));
+    assert!(
+        matches!(socket.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock)
+    );
+    std::fs::remove_dir_all(directory).expect("fixture cleanup");
+}
+
+#[test]
+fn a_readiness_answer_is_not_exposed_as_meta_text() {
+    let directory = fixture("not-acknowledged");
+    let answering = nexus_at(
+        &directory,
+        "counter-meta.sock",
+        MetaQuery::<_, Reply>::Input(Query::Count(4)),
+        Answering::Closed(vec![MetaResponse::<Reply>::Acknowledged(Acknowledged {})]),
+    );
+    let frames = served(&directory, Endpoint::Meta, Lane::MetaText, b"Count.4");
+    answering.join().expect("Nexus");
+    assert_eq!(refusal(&only(frames)), "UnexpectedAcknowledgement");
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }
 
@@ -582,8 +534,8 @@ fn a_meta_subscription_is_followed_until_the_nexus_ends_it() {
     let answering = nexus_at(
         &directory,
         "counter-meta.sock",
-        Query::Follow,
-        Answering::Held(vec![Response::Answered(Reply::Counted(1))], released),
+        MetaQuery::<_, Reply>::Input(Query::Follow),
+        Answering::Held(vec![MetaResponse::Output(Reply::Counted(1))], released),
     );
     let fixture = fixture_at(&directory);
     std::thread::scope(|scope| {

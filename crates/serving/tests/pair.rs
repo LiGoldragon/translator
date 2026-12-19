@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use futures_channel::mpsc::{UnboundedSender, unbounded};
-use nexus::{Acknowledged, Acknowledging, Listening as ListeningInput, ListeningQuery, Unobserved};
+use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{
     Admission, ComponentName, ComponentTitle, FrameDeadline, Named, RetryDelay, UnixAdmission,
@@ -26,13 +26,12 @@ use nexus_serving::{
     EmissionLane, Emitting, Listeners, Listening, MetaAnswering, MetaConnection, MetaServing,
     Reply, SocketPaths,
 };
-use shared_translator::Caller;
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use signal::{Contracted, Greeting};
+use translator_contract::Emittable;
 use translator_serving::{
-    Budgeting, Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint,
-    MetaTranslating, NexusFailure, NodeLimit, PublicTranslating, TextLimits, Translator,
-    TranslatorBootstrap, TranslatorServing, ValidTextBudget,
+    Budgeting, Connection, ConnectionServing, DepthLimit, Endpoint, NodeLimit, TextLimits,
+    Translating, Translator, TranslatorBootstrap, TranslatorServing, ValidTextBudget,
 };
 
 const LIMIT: usize = 4096;
@@ -85,51 +84,25 @@ text_value! {
         Configured(i64),
         Opened(Configuration),
         Changed(i64),
-    Acknowledged,
     }
 }
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
-enum NexusCall {
-    Query(MetaQuery),
-    Listening(ListeningInput),
-}
-
-impl ListeningQuery for NexusCall {
-    fn listening(listening: ListeningInput) -> Self {
-        Self::Listening(listening)
-    }
-
-    fn is_listening(&self) -> bool {
-        matches!(self, Self::Listening(_))
-    }
-}
-
-impl Contracted for NexusCall {
+impl Contracted for MetaQuery {
     const CONTRACT_DIGEST: signal::ContractDigest =
-        signal::Handshake::of_source("Signal [ :nexus:[ Listening Acknowledged ] ] [ Query.MetaQuery Listening ] [ Answer.MetaAnswer Acknowledged ] []")
+        signal::Handshake::of_source("Signal [] [ Configure.Integer Subscribe ] [] []")
             .contract_digest;
 }
 
-impl Greeting for NexusCall {
-    const GREETING: signal::ContractDigest = <NexusCall as Contracted>::CONTRACT_DIGEST;
+impl Contracted for MetaAnswer {
+    const CONTRACT_DIGEST: signal::ContractDigest = signal::Handshake::of_source(
+        "Signal [] [] [ Configured.Integer Opened.Configuration Changed.Integer ] []",
+    )
+    .contract_digest;
 }
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
-enum NexusResponse {
-    Configured(i64),
-    Followed(signal::Frame<Configuration, i64>),
-    Acknowledged(Acknowledged),
-}
-
-impl Acknowledging for NexusResponse {
-    fn acknowledged(acknowledged: Acknowledged) -> Self {
-        Self::Acknowledged(acknowledged)
-    }
-
-    fn is_acknowledged(&self) -> bool {
-        matches!(self, Self::Acknowledged(_))
-    }
+impl Greeting for MetaQuery {
+    const GREETING: signal::ContractDigest =
+        signal::Handshake::composed(Self::CONTRACT_DIGEST, &[MetaAnswer::CONTRACT_DIGEST]);
 }
 
 struct Paired;
@@ -172,23 +145,20 @@ impl PairedNexus {
 
 impl MetaAnswering for PairedNexus {
     type Component = Paired;
-    type Query = NexusCall;
-    type Response = NexusResponse;
+    type Query = MetaQuery;
+    type Response = MetaAnswer;
     type State = Configuration;
     type Change = i64;
 
-    fn answer(&self, call: NexusCall) -> Reply<NexusResponse, Configuration, i64> {
+    fn answer(&self, query: MetaQuery) -> Reply<MetaAnswer, Configuration, i64> {
         let mut setting = self.setting.lock().expect("setting");
         let mut following = self.following.lock().expect("following");
-        let NexusCall::Query(query) = call else {
-            panic!("the library handles Listening");
-        };
         match query {
             MetaQuery::Configure(value) => {
                 *setting = Some(value);
                 following
                     .retain(|sender| sender.unbounded_send(signal::Frame::Changed(value)).is_ok());
-                Reply::Once(NexusResponse::Configured(value))
+                Reply::Once(MetaAnswer::Configured(value))
             }
             MetaQuery::Subscribe => {
                 let (sender, frames) = unbounded();
@@ -201,8 +171,11 @@ impl MetaAnswering for PairedNexus {
         }
     }
 
-    fn subscribed(frame: signal::Frame<Configuration, i64>) -> NexusResponse {
-        NexusResponse::Followed(frame)
+    fn subscribed(frame: signal::Frame<Configuration, i64>) -> MetaAnswer {
+        match frame {
+            signal::Frame::Opened(configuration) => MetaAnswer::Opened(configuration),
+            signal::Frame::Changed(value) => MetaAnswer::Changed(value),
+        }
     }
 }
 
@@ -213,41 +186,12 @@ impl Translator for PairedTranslator {
     type Component = Paired;
 }
 
-impl PublicTranslating for PairedTranslator {
+impl Translating for PairedTranslator {
     type PublicInput = MetaQuery;
     type PublicOutput = MetaAnswer;
-    type PublicCall = NexusCall;
-    type PublicResponse = NexusResponse;
-
-    fn public_call(_caller: Caller, _input: MetaQuery) -> NexusCall {
-        NexusCall::Query(MetaQuery::Subscribe)
-    }
-
-    fn public_answered(_response: NexusResponse) -> Result<MetaAnswer, NexusFailure> {
-        Err(NexusFailure("the pair has no public contract".into()))
-    }
-}
-
-impl MetaTranslating for PairedTranslator {
     type MetaInput = MetaQuery;
     type MetaOutput = MetaAnswer;
-    type MetaCall = NexusCall;
-    type MetaResponse = NexusResponse;
-
-    fn meta_call(_caller: Caller, query: MetaQuery) -> NexusCall {
-        NexusCall::Query(query)
-    }
-
-    fn meta_answered(response: NexusResponse) -> Result<MetaAnswer, NexusFailure> {
-        Ok(match response {
-            NexusResponse::Configured(value) => MetaAnswer::Configured(value),
-            NexusResponse::Followed(signal::Frame::Opened(configuration)) => {
-                MetaAnswer::Opened(configuration)
-            }
-            NexusResponse::Followed(signal::Frame::Changed(value)) => MetaAnswer::Changed(value),
-            NexusResponse::Acknowledged(_) => MetaAnswer::Acknowledged,
-        })
-    }
+    type Emission = Ping;
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
@@ -255,12 +199,11 @@ enum Ping {
     Ping,
 }
 
-impl EmissionAnswering for PairedTranslator {
-    type Emission = Ping;
+impl Emittable for Ping {
     type Outcome = Ping;
 
-    fn emitted(&self, emission: Ping) -> Result<Ping, Unobserved> {
-        Ok(emission)
+    fn emit(&self) -> Result<Ping, Unobserved> {
+        Ok(self.clone())
     }
 }
 

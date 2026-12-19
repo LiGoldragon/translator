@@ -4,22 +4,20 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use datom_codec::{Composing, Datomizable};
-use nexus::Unobserved;
-use nexus_exchange::lane::{
-    Frame, Kind, Lane, LaneReading, LaneWriting, PeerCalling, Textual, TransportError,
-};
+use nexus::{MetaQuery, MetaResponse, Unobserved};
+use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting, Textual, TransportError};
 use nexus_exchange::{AdmissionAccess, DeadlineStream, UnixAdmission};
 use nexus_querying::Patience;
 use nexus_serving::{Rejection, SocketPaths};
 use shared_translator::placement::Place;
 use signal::{ByteViewable, FrameCapacity, Signalizable};
-use translator_contract::NexusFailure;
 
+use crate::Translating;
 use crate::budget::ValidTextBudget;
 use crate::calling::{EmissionRestoring, NexusCalling};
 use crate::error::TranslatorError;
 use crate::generated::{Budgeting, EmissionAnswering, Endpoint};
-use crate::translating::{MetaTranslating, PublicTranslating};
+use crate::translating::Translator;
 
 /// One connection to one of a translator's sockets, and what it is served
 /// under.
@@ -44,10 +42,14 @@ pub trait ConnectionServing {
 
 impl<T> ConnectionServing for Connection<'_, T>
 where
-    T: PublicTranslating + MetaTranslating + EmissionAnswering,
+    T: Translating + EmissionAnswering,
+    T::PublicInput: Composing + NexusCalling<T::PublicOutput>,
+    T::PublicOutput: Datomizable,
+    T::MetaInput: Composing,
+    T::MetaOutput: Datomizable,
+    MetaQuery<T::MetaInput, T::MetaOutput>: NexusCalling<MetaResponse<T::MetaOutput>>,
 {
     fn serve(&self, stream: &mut UnixStream) -> Result<(), TranslatorError> {
-        let caller = stream.peer_caller().map_err(TranslatorError::Transport)?;
         let mut io = self.deadline(stream)?;
         let request = io
             .read_lane_frame(signal::MAXIMUM_SIGNAL_BYTES)
@@ -69,25 +71,27 @@ where
                 stream,
                 &request,
                 &paths.public,
-                |query| T::public_call(caller, query),
-                T::public_answered,
+                |query: T::PublicInput| query,
+                |output: T::PublicOutput| Ok(output),
             ),
             Lane::MetaText => self.carried(
                 stream,
                 &request,
                 &paths.meta,
-                |query| T::meta_call(caller, query),
-                T::meta_answered,
+                |query: T::MetaInput| MetaQuery::<_, T::MetaOutput>::Input(query),
+                |response| match response {
+                    MetaResponse::Output(output) => Ok(output),
+                    MetaResponse::Acknowledged(_) => {
+                        Err(TranslatorError::UnexpectedAcknowledgement)
+                    }
+                },
             ),
         };
         self.end(stream, request.lane, answered)
     }
 }
 
-impl<T> Connection<'_, T>
-where
-    T: PublicTranslating + MetaTranslating + EmissionAnswering,
-{
+impl<T: Translator> Connection<'_, T> {
     /// Whether the socket carries `lane`; a request on a lane it does not
     /// carry is refused before it is read. The translator keeps nobody out;
     /// who may reach its sockets is the host's.
@@ -108,7 +112,7 @@ where
         request: &Frame,
         socket: &Path,
         call: impl FnOnce(Input) -> Call,
-        answered: impl Fn(Response) -> Result<Output, NexusFailure>,
+        answered: impl Fn(Response) -> Result<Output, TranslatorError>,
     ) -> Result<(), TranslatorError>
     where
         Input: Composing,
@@ -137,7 +141,10 @@ where
     /// its call is answered `Failed` with its rejection. An emission that went
     /// unanswered, or whose outcome does not archive, is not answered: the
     /// call may have been made, and the Nexus reads it unanswered.
-    fn emission(&self, stream: &UnixStream, payload: Vec<u8>) -> Result<(), TranslatorError> {
+    fn emission(&self, stream: &UnixStream, payload: Vec<u8>) -> Result<(), TranslatorError>
+    where
+        T: EmissionAnswering,
+    {
         let Ok(emission) = T::Emission::restored(payload) else {
             return self.reject(stream, Rejection::Undecodable);
         };

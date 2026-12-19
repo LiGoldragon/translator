@@ -4,9 +4,9 @@
   inputs = {
     base.url = "github:LiGoldragon/build-base";
     # The generator that regenerates each committed Ethos generation for its
-    # check: 52.0.1, the one the root crate is generated with.
+    # check: 52.0.3, the same pin Nexus uses for its build-time generator.
     ethos-zero = {
-      url = "github:LiGoldragon/ethos-zero/ffd49c26c51d53ac1fd7d0cab50c383ac4ac3405";
+      url = "github:LiGoldragon/ethos-zero/81f12a02b8aca8e3fb5d0a8a2fccb91e3be22307";
       inputs.base.follows = "base";
     };
   };
@@ -34,7 +34,13 @@
         extraChecks =
           { pkgs, toolchain, check, doc, ... }:
           let
-            generator = ethos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
+            cargoLock = builtins.fromTOML (builtins.readFile ./Cargo.lock);
+            cargoGenerator = lib.findSingle (package: package.name == "ethos-zero") null null cargoLock.package;
+            generator =
+              assert lib.assertMsg (
+                cargoGenerator != null && lib.hasSuffix "#${ethos-zero.rev}" (cargoGenerator.source or "")
+              ) "Translator and Nexus must generate with the same Ethos Zero revision";
+              ethos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
             generated = name: declaration: committed:
               pkgs.runCommand "translator-${name}-generated" {
                 inherit generator declaration committed;

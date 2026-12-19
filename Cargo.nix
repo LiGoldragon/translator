@@ -884,13 +884,13 @@ rec {
       };
       "nexus" = rec {
         crateName = "nexus";
-        version = "0.19.3";
+        version = "0.19.4";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
-          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
+          rev = "734c78a3cf07076af1af7122bd92108493e7949c";
+          sha256 = "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m";
         };
         dependencies = [
           {
@@ -945,8 +945,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
-          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
+          rev = "734c78a3cf07076af1af7122bd92108493e7949c";
+          sha256 = "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m";
         };
         libName = "nexus_exchange";
         dependencies = [
@@ -991,8 +991,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
-          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
+          rev = "734c78a3cf07076af1af7122bd92108493e7949c";
+          sha256 = "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m";
         };
         libName = "nexus_querying";
         dependencies = [
@@ -1016,13 +1016,13 @@ rec {
       };
       "nexus-serving" = rec {
         crateName = "nexus-serving";
-        version = "0.13.7";
+        version = "0.13.8";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
-          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
+          rev = "734c78a3cf07076af1af7122bd92108493e7949c";
+          sha256 = "1yagd1qap18ablh01jbh7q3aj5kdranfyv4319j68d8yhqrprm7m";
         };
         libName = "nexus_serving";
         dependencies = [
@@ -2153,7 +2153,7 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.10.3";
+        version = "0.10.4";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
@@ -2199,7 +2199,7 @@ rec {
       };
       "translator-contract" = rec {
         crateName = "translator-contract";
-        version = "0.7.3";
+        version = "0.7.4";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/contract; };
         libName = "translator_contract";
@@ -2251,7 +2251,7 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.15.6";
+        version = "0.15.7";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";

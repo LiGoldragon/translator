@@ -8,7 +8,7 @@ Library
   :crate:translating:[ Translator ]
   :crate:calling:[ EmissionRestoring ]
   :crate:error:[ TranslatorError ]
-  :translator_contract:[ Enveloping Emittable ]
+  :translator_contract:[ Emittable ]
   :std:convert:[ AsRef Infallible Into ]
   :core:primitive:[ str ] ]
 [ Endpoint.[ Public Meta ]                             ; types
@@ -37,9 +37,9 @@ Library
   IntegerArguments.[ integer!{ [ AsRef<str> ] [ Result<Integer LaunchFailure> ] } ]  ; the next argument as an integer, the name naming it when missing
   TranslatorServing.[ serve:{ [ Self Into<TranslatorStartup> ]  ; both sockets of the bootstrap's place served; ends only
                               [ Result<Infallible TranslatorError> ] } ]  ;   when the ordinary listener fails
-  Translating.{ [ Translator ]                        ; what a Nexus's translator names beside its Nexus: the
-                [ PublicCall<Enveloping>               ;   call each of the Nexus's two sockets answers, and
-                  MetaCall<Enveloping>                 ;   its emission, which says how it is emitted
+  Translating.{ [ Translator ]                        ; the Nexus's own Signals and its emission
+                [ PublicInput PublicOutput
+                  MetaInput MetaOutput
                   Emission<EmissionRestoring Emittable> ]
                 []
                 [] }

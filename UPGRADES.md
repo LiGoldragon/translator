@@ -1,5 +1,15 @@
 # Upgrades
 
+## serving 0.15.7, client 0.10.4, contract 0.7.4 — raw Signal and shared meta wire
+
+Name each Signal's input and output in `Translating`, along with the emission.
+Remove `Enveloping`, `Answered` and the old public/meta translator traits: the
+public Signal crosses directly and a Nexus refusal stays its typed output.
+The meta CLI only reads the Nexus's own input; the translator wraps it and
+uses a separate exchange for readiness under the same greeting. Upgrade the
+Nexus and translator together. Both generate with Ethos Zero 52.0.3; the
+flake checks that its revision agrees with the one in the Cargo graph.
+
 ## serving 0.15.6, client 0.10.3, contract 0.7.3 — paired readiness
 
 Build the launcher and both members together against Nexus serving 0.13.7.
