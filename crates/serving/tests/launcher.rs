@@ -146,8 +146,10 @@ impl Case {
             Case::Ended(member) => {
                 assert!(!status.success(), "{name}: the launch ends in an error");
                 let expected = match member {
-                    Member::Nexus => "paired process ended: the Nexus",
-                    Member::Translator => "paired process ended: the translator",
+                    Member::Nexus => "paired process ended: the Nexus, signal: 9 (SIGKILL)",
+                    Member::Translator => {
+                        "paired process ended: the translator, signal: 9 (SIGKILL)"
+                    }
                 };
                 assert!(reported.contains(expected), "{name}: {reported}");
             }

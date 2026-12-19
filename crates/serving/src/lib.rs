@@ -22,8 +22,8 @@
 //! [`NexusBootstrap`], naming the translator, with a fresh [`InstanceId`],
 //! and the translator its [`TranslatorBootstrap`], with the text limits its
 //! budget is, which the launcher takes from its configuration. It then waits
-//! on events, tokio's signal streams for SIGTERM and SIGINT and a pidfd for
-//! each child, and ends both children when it is told to end or when either
+//! on events, tokio's signal streams for SIGTERM and SIGINT and tokio's wait
+//! on each child, and ends both children when it is told to end or when either
 //! ends. Told to end, it stops cleanly, and its binary exits 0; a child that
 //! ends first is a failure.
 //!

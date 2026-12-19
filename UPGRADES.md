@@ -1,5 +1,16 @@
 # Upgrades
 
+## translator-serving 0.15.2 — its crate doc says how the pair waits
+
+The crate doc said the launcher waits on a pidfd for each child; it says
+tokio's wait on each child, as the code does since 0.15.1. The launcher test
+now checks that a member killed with SIGKILL is reported with that status, not
+only the message's start. No API or behaviour changes.
+
+Which commit a consumer pins: translator-client, translator-contract and
+translator-serving together, at the commit that carries this entry. The root
+crate `translator` stays at 6c878ba, as 0.14.0.
+
 ## translator-serving 0.15.1 — the pair waits on its children through tokio::process
 
 The pair launcher spawns the Nexus and its translator with
@@ -10,9 +21,11 @@ the gate green on the newest tokio. A paired process that ends is now
 reported with its exit status in place of its process id; the message still
 begins `paired process ended: the Nexus` or `the translator`. No API changes.
 
-Which commit a consumer pins: translator-serving at the commit that carries
-this entry; translator-client, translator-contract and the root crate as the
-entry below says.
+Which commit a consumer pins: translator-client, translator-contract and
+translator-serving together, at a889e54 for 0.15.1 or at the commit of the
+entry above; never one of them at another commit, since serving takes contract
+and client by path from its own checkout. The root crate `translator` stays at
+6c878ba, as 0.14.0.
 
 ## translator 0.14.1, translator-client 0.10.0, translator-contract 0.7.0, translator-serving 0.15.0 — the sub-crates rejoin the workspace on Signal 18.0.0
 
