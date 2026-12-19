@@ -64,6 +64,8 @@ mod generated;
 #[cfg(feature = "text")]
 mod pair;
 #[cfg(feature = "text")]
+mod readiness;
+#[cfg(feature = "text")]
 mod server;
 mod translating;
 
@@ -82,6 +84,8 @@ pub use generated::{
 pub use nexus_serving::{Bootstrap, Rejection};
 #[cfg(feature = "text")]
 pub use pair::{PairReading, PairRunning};
+#[cfg(feature = "text")]
+pub use readiness::{NOTIFY_SOCKET, READY_DATAGRAM};
 #[cfg(feature = "text")]
 pub use server::TranslatorServing;
 pub use translating::Translator;

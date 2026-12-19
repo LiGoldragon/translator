@@ -6,6 +6,9 @@
 
 #![cfg(feature = "text")]
 
+#[path = "pair/readiness.rs"]
+mod readiness;
+
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::pin::Pin;

@@ -11,7 +11,9 @@ use std::sync::Arc;
 use nexus::{Acknowledging, Listening as ListeningInput, ListeningQuery};
 use nexus_exchange::{AdmissionAccess, Named, RetryingAccept, UnixAdmission};
 use nexus_querying::{Patience, Querying};
-use nexus_serving::{OwnedListener, SocketBinding, SocketPaths};
+use nexus_serving::{
+    BootstrapReply, BootstrapReturn, BootstrapReturning, OwnedListener, SocketBinding, SocketPaths,
+};
 use shared_translator::placement::Place;
 use signal::{Delivery, FrameCapacity};
 
@@ -38,7 +40,29 @@ where
         translator: Self,
         bootstrap: Bootstrap,
     ) -> Result<Infallible, TranslatorError> {
-        let bootstrap = bootstrap.borrow();
+        translator.serve_pair(bootstrap.borrow(), None)
+    }
+}
+
+pub(crate) trait PairServing {
+    fn serve_pair(
+        self,
+        bootstrap: &TranslatorBootstrap,
+        launcher: Option<BootstrapReturn>,
+    ) -> Result<Infallible, TranslatorError>;
+}
+
+impl<T> PairServing for T
+where
+    T: PublicTranslating + MetaTranslating + EmissionAnswering,
+    T::MetaCall: ListeningQuery,
+    T::MetaResponse: Acknowledging,
+{
+    fn serve_pair(
+        self,
+        bootstrap: &TranslatorBootstrap,
+        launcher: Option<BootstrapReturn>,
+    ) -> Result<Infallible, TranslatorError> {
         let admission = UnixAdmission::try_from(&bootstrap.admission)
             .map_err(|message| TranslatorError::Signal(message.into()))?;
         let budget = ValidTextBudget::try_from(&bootstrap.text_limits)
@@ -47,7 +71,7 @@ where
         let public = OwnedListener::bind(paths.translator).map_err(TranslatorError::Io)?;
         let meta = OwnedListener::bind(paths.meta_translator).map_err(TranslatorError::Io)?;
         let listening = Listening {
-            translator: Arc::new(translator),
+            translator: Arc::new(self),
             place: Arc::new(bootstrap.place.clone()),
             admission,
             budget,
@@ -60,7 +84,8 @@ where
             std::process::exit(1);
         });
         std::thread::spawn(move || {
-            let Err(error) = announce::<T::MetaCall, T::MetaResponse>(&paths.meta, admission);
+            let Err(error) =
+                announce::<T::MetaCall, T::MetaResponse>(&paths.meta, admission, launcher);
             let title = T::Component::title().0;
             eprintln!("{title} translator readiness exchange failed: {error}");
             std::process::exit(1);
@@ -75,6 +100,7 @@ where
 fn announce<Query, Response>(
     socket: &Path,
     admission: UnixAdmission,
+    mut launcher: Option<BootstrapReturn>,
 ) -> Result<Infallible, TranslatorError>
 where
     Query: ListeningQuery + NexusCalling<Response>,
@@ -106,6 +132,11 @@ where
             return Err(TranslatorError::Signal(
                 "Listening was not acknowledged".into(),
             ));
+        }
+        if let Some(reply) = launcher.take()
+            && let Err(error) = reply.report(BootstrapReply::Listening)
+        {
+            eprintln!("Translator could not report readiness to the pair launcher: {error}");
         }
         if exchange.delivery()?.is_some() {
             return Err(TranslatorError::Signal(

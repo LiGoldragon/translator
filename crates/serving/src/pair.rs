@@ -6,9 +6,19 @@
 //! child loses at exec, and tokio's wait on each child ends when that child
 //! ends. The waiting is hand-written: it holds signal streams and child
 //! processes, which Ethos cannot name.
+//!
+//! Under systemd the launcher is the unit's main process (`Type=notify`,
+//! `NotifyAccess=main`). Its children do not inherit the manager's address.
+//! The launcher announces readiness once, after both private bootstrap
+//! replies: the Nexus's listeners are published, and the translator's
+//! listeners are bound and its Listening exchange has been acknowledged.
 
 use std::ffi::OsStr;
+use std::future::{Future, pending};
 use std::io::{self, Write};
+use std::net::Shutdown;
+use std::os::fd::OwnedFd;
+use std::os::unix::net::UnixStream;
 use std::process::Stdio;
 
 use nexus_exchange::{Admission, FrameDeadline, RetryDelay, UnixAdmission};
@@ -30,6 +40,9 @@ use crate::generated::{
     PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use crate::generated::{PairReading, PairRunning};
+use crate::readiness::{
+    ManagerNotification, ManagerNotifying, NOTIFY_SOCKET, PairReadiness, PairReplies,
+};
 
 /// What goes wrong inside a launch, said in words once it reaches the
 /// launcher's caller as a [`LaunchFailure`].
@@ -130,21 +143,30 @@ impl Pairing {
             .enable_io()
             .build()?;
         let told = Told::listen(&runtime)?;
-        let _entered = runtime.enter();
-        let mut nexus = spawn_pair_member(self.nexus_executable.0.as_ref())?;
-        let mut translator = match spawn_pair_member(self.translator_executable.0.as_ref()) {
-            Ok(child) => child,
+        let address = std::env::var_os(NOTIFY_SOCKET);
+        let notification = match ManagerNotification::from_address(address.as_deref()) {
+            Ok(notification) => notification,
             Err(error) => {
-                nexus.stop(&runtime);
-                return Err(error.into());
+                eprintln!("Pair launcher invalid {NOTIFY_SOCKET} {address:?}: {error}");
+                None
             }
         };
+        let _entered = runtime.enter();
+        let (mut nexus, mut nexus_channel) = spawn_pair_member(self.nexus_executable.0.as_ref())?;
+        let (mut translator, mut translator_channel) =
+            match spawn_pair_member(self.translator_executable.0.as_ref()) {
+                Ok(member) => member,
+                Err(error) => {
+                    nexus.stop(&runtime);
+                    return Err(error.into());
+                }
+            };
         let bootstrapped = (|| -> Result<(), Failure> {
-            nexus.bootstrap(&Bootstrap {
+            nexus_channel.bootstrap(&Bootstrap {
                 place: self.place.clone(),
                 admission: self.admission.clone(),
             })?;
-            translator.bootstrap(&TranslatorBootstrap {
+            translator_channel.bootstrap(&TranslatorBootstrap {
                 place: self.place.clone(),
                 admission: self.admission.clone(),
                 text_limits: self.text_limits.clone(),
@@ -153,13 +175,21 @@ impl Pairing {
         if let Err(error) = bootstrapped {
             nexus.stop(&runtime);
             translator.stop(&runtime);
-            return match runtime.block_on(told.awaited(&mut nexus, &mut translator))? {
+            return match runtime.block_on(told.awaited(&mut nexus, &mut translator, pending()))? {
                 Ending::Told(stopped) => Ok(stopped),
                 Ending::Nexus(_) | Ending::Translator(_) => Err(error),
             };
         }
 
-        let ending = runtime.block_on(told.awaited(&mut nexus, &mut translator));
+        let replies = PairReplies {
+            nexus: nexus_channel,
+            translator: translator_channel,
+        };
+        let ending = runtime.block_on(told.awaited(
+            &mut nexus,
+            &mut translator,
+            replies.notify_when_ready(notification),
+        ));
         nexus.stop(&runtime);
         translator.stop(&runtime);
         match ending? {
@@ -177,10 +207,13 @@ impl Pairing {
 /// Tie the process to the launcher before it can read a Bootstrap or open
 /// a Matrix. A pipe would depend on the child being running and watching it;
 /// this also ends a blocked or stopped child if the launcher is killed.
-fn spawn_pair_member(executable: &OsStr) -> io::Result<Child> {
+fn spawn_pair_member(executable: &OsStr) -> io::Result<(Child, UnixStream)> {
+    let (launcher_channel, bootstrap_channel) = UnixStream::pair()?;
     let launcher = getpid();
     let mut command = Command::new(executable);
-    command.stdin(Stdio::piped());
+    command
+        .stdin(Stdio::from(OwnedFd::from(bootstrap_channel)))
+        .env_remove(NOTIFY_SOCKET);
     // SAFETY: the post-fork closure calls only the Linux parent-death prctl
     // and getppid via nix, and converts errno without allocating. It takes
     // no lock, borrows no parent state, and fails before exec if the launcher
@@ -195,7 +228,8 @@ fn spawn_pair_member(executable: &OsStr) -> io::Result<Child> {
             Ok(())
         });
     }
-    command.spawn()
+    let child = command.spawn()?;
+    Ok((child, launcher_channel))
 }
 
 /// What ended the pair's run.
@@ -236,14 +270,32 @@ impl Told {
         mut self,
         nexus: &mut Child,
         translator: &mut Child,
+        readiness: impl Future<Output = ()>,
     ) -> Result<Ending, Failure> {
         let ended = tokio::select! {
             biased;
-            stopped = self.told() => return Ok(Ending::Told(stopped)),
-            ended = nexus.wait() => Ending::Nexus(ended?),
-            ended = translator.wait() => Ending::Translator(ended?),
+            ended = self.next_ending(nexus, translator) => ended?,
+            () = readiness => self.next_ending(nexus, translator).await?,
         };
-        Ok(self.caught().await.map_or(ended, Ending::Told))
+        match ended {
+            Ending::Told(_) => Ok(ended),
+            _ => Ok(self.caught().await.map_or(ended, Ending::Told)),
+        }
+    }
+
+    /// Observe a stop before the readiness future can announce; the extra
+    /// turn used to classify a child's end is taken only after that choice.
+    async fn next_ending(
+        &mut self,
+        nexus: &mut Child,
+        translator: &mut Child,
+    ) -> Result<Ending, Failure> {
+        tokio::select! {
+            biased;
+            stopped = self.told() => Ok(Ending::Told(stopped)),
+            ended = nexus.wait() => Ok(Ending::Nexus(ended?)),
+            ended = translator.wait() => Ok(Ending::Translator(ended?)),
+        }
     }
 
     /// Waits for a signal, SIGTERM read first.
@@ -266,29 +318,31 @@ impl Told {
     }
 }
 
+/// Sends the one bootstrap frame, then leaves the return direction open.
+trait Bootstrapping {
+    fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure>;
+}
+
+impl Bootstrapping for UnixStream {
+    fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure> {
+        self.write_frame(
+            &value.signalize()?,
+            FrameCapacity::from(signal::MAXIMUM_SIGNAL_BYTES),
+        )?;
+        self.flush()?;
+        self.shutdown(Shutdown::Write)?;
+        Ok(())
+    }
+}
+
 /// One process of the pair.
 trait Paired {
-    /// Writes the process its one bootstrap frame and closes its standard
-    /// input.
-    fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure>;
-
     /// Asks the process to end, unless it has, and waits for it on the
     /// launcher's runtime.
     fn stop(&mut self, runtime: &Runtime);
 }
 
 impl Paired for Child {
-    fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure> {
-        let mut input =
-            std::fs::File::from(self.stdin.take().ok_or("bootstrap pipe")?.into_owned_fd()?);
-        input.write_frame(
-            &value.signalize()?,
-            FrameCapacity::from(signal::MAXIMUM_SIGNAL_BYTES),
-        )?;
-        input.flush()?;
-        Ok(())
-    }
-
     fn stop(&mut self, runtime: &Runtime) {
         if let Ok(Some(_)) = self.try_wait() {
             return;
