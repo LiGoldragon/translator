@@ -41,8 +41,8 @@ mod generated;
 mod process;
 
 pub use generated::{
-    Answered, Argument, Arguments, DIGEST, Emittable, Enveloping, NexusFailure, ProcessCall,
-    Program, StandardInput, Timeout,
+    Answered, Argument, Arguments, Emittable, Enveloping, NexusFailure, ProcessCall, Program,
+    StandardInput, Timeout,
 };
 #[cfg(feature = "process")]
 pub use process::{ProcessOutcome, Returned, Unfinished, Unstarted};

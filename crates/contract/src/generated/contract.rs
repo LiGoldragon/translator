@@ -119,7 +119,56 @@ pub trait Enveloping: Sized {
         Self: Sized;
 }
 #[rustfmt::skip]
-pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-5400281567683302616i64),
-    &[::nexus::DIGEST],
-);
+impl ::signal::Contracted for NexusFailure {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(7781830941660917934i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Program {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(7926751743053646239i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Argument {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-7248965582443146274i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Arguments {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-6272553089913461040i64),
+        &[<Argument as ::signal::Contracted>::CONTRACT_DIGEST],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for StandardInput {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-3941772190708531746i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Timeout {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(3613416342021483813i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for ProcessCall {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-8975264707808173093i64),
+        &[
+            <Program as ::signal::Contracted>::CONTRACT_DIGEST,
+            <Arguments as ::signal::Contracted>::CONTRACT_DIGEST,
+            <StandardInput as ::signal::Contracted>::CONTRACT_DIGEST,
+            <Timeout as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}

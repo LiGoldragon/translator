@@ -200,14 +200,85 @@ pub trait TranslatorRunning {
         Self: Sized;
 }
 #[rustfmt::skip]
-pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(8374410677131985351i64),
-    &[
-        ::shared_translator::DIGEST,
-        ::nexus_exchange::DIGEST,
-        ::nexus_serving::DIGEST,
-        ::nexus::DIGEST,
-        ::signal::DIGEST,
-        ::translator_contract::DIGEST,
-    ],
-);
+impl ::signal::Contracted for Endpoint {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-670394192354305501i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for NodeLimit {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-7170262161124084019i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for DepthLimit {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-1980007094570116458i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for TextLimits {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(3035025384590603666i64),
+        &[
+            <NodeLimit as ::signal::Contracted>::CONTRACT_DIGEST,
+            <DepthLimit as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for TranslatorBootstrap {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-796955090700752133i64),
+        &[
+            <::shared_translator::Place as ::signal::Contracted>::CONTRACT_DIGEST,
+            <::nexus_exchange::Admission as ::signal::Contracted>::CONTRACT_DIGEST,
+            <TextLimits as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for NexusExecutable {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(1928499766604276616i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for TranslatorExecutable {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(2655921841545585531i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Pairing {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(7593650887679083802i64),
+        &[
+            <::shared_translator::Place as ::signal::Contracted>::CONTRACT_DIGEST,
+            <NexusExecutable as ::signal::Contracted>::CONTRACT_DIGEST,
+            <TranslatorExecutable as ::signal::Contracted>::CONTRACT_DIGEST,
+            <::nexus_exchange::Admission as ::signal::Contracted>::CONTRACT_DIGEST,
+            <TextLimits as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for LaunchFailure {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-967463594961507284i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for PairStopped {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(8109165479085741256i64),
+        &[],
+    );
+}

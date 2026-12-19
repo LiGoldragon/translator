@@ -17,7 +17,7 @@ use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, ProcessId};
 use signal::{
     ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameReading,
-    FrameWriting, Restorable, Signal, Signalizable,
+    FrameWriting, Greeting, Restorable, Signal, Signalizable,
 };
 use translator_contract::{Answered, Emittable, Enveloping};
 use translator_serving::{
@@ -63,6 +63,10 @@ struct Call {
 impl Contracted for Call {
     const CONTRACT_DIGEST: signal::ContractDigest =
         signal::Handshake::of_source("Signal [] [ Call.{ Caller Query } ] [] []").contract_digest;
+}
+
+impl Greeting for Call {
+    const GREETING: signal::ContractDigest = <Call as Contracted>::CONTRACT_DIGEST;
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]

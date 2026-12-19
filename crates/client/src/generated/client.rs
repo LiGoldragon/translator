@@ -100,7 +100,59 @@ pub trait AnswerPrinting {
     fn print_answers(&self) -> core::result::Result<Printed, crate::client::ClientError>;
 }
 #[rustfmt::skip]
-pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(2699034097185059615i64),
-    &[::shared_translator::DIGEST],
-);
+impl ::signal::Contracted for TextLane {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-5136684483765294763i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for ClientConfiguration {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(4266883869776465677i64),
+        &[<::shared_translator::PlaceName as ::signal::Contracted>::CONTRACT_DIGEST],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for ConfigurationPath {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(1644010344731508338i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Reason {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-3322913560542584287i64),
+        &[],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for ConfigurationFault {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(-5829893902990957459i64),
+        &[
+            <ConfigurationPath as ::signal::Contracted>::CONTRACT_DIGEST,
+            <Reason as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for ConfigurationRefusal {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(910642130228431774i64),
+        &[
+            <Reason as ::signal::Contracted>::CONTRACT_DIGEST,
+            <ConfigurationPath as ::signal::Contracted>::CONTRACT_DIGEST,
+            <ConfigurationFault as ::signal::Contracted>::CONTRACT_DIGEST,
+            <ConfigurationFault as ::signal::Contracted>::CONTRACT_DIGEST,
+        ],
+    );
+}
+#[rustfmt::skip]
+impl ::signal::Contracted for Printed {
+    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+        ::signal::ContractDigest(192796848474528702i64),
+        &[],
+    );
+}

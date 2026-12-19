@@ -19,7 +19,7 @@ use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
 use nexus_serving::{Listeners, Listening, MetaAnswering, MetaConnection, MetaServing, Reply};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, PeerIdentity, ProcessId, UserId};
-use signal::Contracted;
+use signal::{Contracted, Greeting};
 use translator_serving::{
     Budgeting, Connection, ConnectionServing, EmissionAnswering, Endpoint, MetaTranslating,
     NexusFailure, PublicTranslating, Translator, ValidTextBudget,
@@ -88,6 +88,10 @@ impl Contracted for NexusCall {
     const CONTRACT_DIGEST: signal::ContractDigest =
         signal::Handshake::of_source("Signal [] [ Call.{ Caller MetaQuery } ] [] []")
             .contract_digest;
+}
+
+impl Greeting for NexusCall {
+    const GREETING: signal::ContractDigest = <NexusCall as Contracted>::CONTRACT_DIGEST;
 }
 
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]

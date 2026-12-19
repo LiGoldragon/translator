@@ -1,5 +1,33 @@
 # Upgrades
 
+## translator 0.14.1, translator-client 0.10.0, translator-contract 0.7.0, translator-serving 0.15.0 — the sub-crates rejoin the workspace on Signal 18.0.0
+
+The three sub-crates move onto signal 18.0.0 (1ba7c85), translator 0.14.0
+(6c878ba) as `shared-translator`, nexus 0.18.0 and nexus-exchange,
+nexus-querying 0.12.0, nexus-serving 0.13.0 (b066d9d), and are regenerated at
+Ethos Zero 52.0.1 (ffd49c2). They are members of the workspace again, with the
+patch that makes `translator` at 6c878ba this crate within it, so the graph
+holds one signal, one translator and one of each nexus crate. The flake's
+member checks, feature-set checks, generated checks and documentation checks
+for them return. The root crate's manifest alone changes (members, patch,
+version 0.14.1); its source and API are 0.14.0's.
+
+- **Breaking, in Rust:** `translator_client::DIGEST`,
+  `translator_contract::DIGEST` and `translator_serving::DIGEST` are removed.
+  Each generated type bears its own `::signal::Contracted`, read as
+  `Contracted::CONTRACT_DIGEST`.
+- **Breaking, in Rust:** `translator_serving::NexusCalling` is bounded by
+  `signal::Greeting`, where it was bounded by `Contracted`: a call that greets
+  writes `impl Greeting` beside its `impl Contracted`, with `GREETING` the
+  digest it greeted with.
+- The dependencies of translator-contract 0.7.0 and translator-client 0.10.0
+  move with signal and nexus; translator-serving 0.15.0 takes both.
+
+To upgrade: repin these crates together with signal 18.0.0, translator 0.14.0
+at 6c878ba, the nexus crates at b066d9d and Ethos Zero 52.0.1 at ffd49c2;
+replace every read of their `DIGEST` with `Contracted::CONTRACT_DIGEST`; write
+`impl Greeting` for each call passed to `NexusCalling`.
+
 ## translator 0.14.0 — on Signal 18.0.0 and Ethos Zero 52.0.1
 
 The root crate takes signal 18.0.0 (1ba7c85) and is regenerated at Ethos Zero
