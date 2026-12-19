@@ -1,6 +1,6 @@
 [package]
 name = "translator-serving"
-version = "0.15.0"
+version = "0.15.1"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -25,16 +25,16 @@ nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "b066d9d26
 nix = { version = "0.30", features = ["fs", "poll", "process", "signal", "socket", "user"] }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
-rustix = { version = "1", features = ["process", "rand"] }
+rustix = { version = "1", features = ["rand"] }
 shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "6c878ba8cc8ab7ae1de89b3a5dbd7a91f62cbcd1", default-features = false, features = ["unix"] }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "1ba7c856c48da8bea78868ddb0026eea5d091a16", default-features = false }
-tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "rt", "signal"] }
+tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "process", "rt", "signal"] }
 translator-contract = { path = "../contract", version = "0.7.0" }
 
 [dev-dependencies]
 futures-channel = { version = "0.3.34", default-features = false, features = ["std"] }
 futures-util = { version = "0.3.34", default-features = false }
-tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "rt", "rt-multi-thread", "signal"] }
+tokio = { version = "1.53.1", default-features = false, features = ["macros", "net", "process", "rt", "rt-multi-thread", "signal"] }
 translator-client = { path = "../client", version = "0.10.0" }
 
 # The pair launcher's test is its own launcher: its main launches a pair when

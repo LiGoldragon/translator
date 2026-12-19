@@ -3,13 +3,12 @@
 //!
 //! The launcher waits on events alone, on a runtime of its own: tokio's
 //! signal streams carry SIGTERM and SIGINT, read through handlers that every
-//! child loses at exec, and a pidfd for each child becomes readable when that
-//! child ends. The waiting is hand-written: it holds signal streams and file
-//! descriptors, which Ethos cannot name.
+//! child loses at exec, and tokio's wait on each child ends when that child
+//! ends. The waiting is hand-written: it holds signal streams and child
+//! processes, which Ethos cannot name.
 
 use std::io::Write;
-use std::os::fd::{AsFd, OwnedFd};
-use std::process::{Child, Command, Stdio};
+use std::process::Stdio;
 
 use nexus_exchange::{
     Admission, FrameCapacityBytes, FrameDeadlineMilliseconds, RetryDelayMilliseconds,
@@ -24,8 +23,8 @@ use shared_translator::placement::{
 use shared_translator::{
     FrameCapacity, FrameWriting, PeerIdentity, ProcessId, Signalizable, UserId,
 };
-use tokio::io::Interest;
-use tokio::io::unix::AsyncFd;
+use tokio::process::{Child, Command};
+use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
 
 use crate::budget::ValidTextBudget;
@@ -140,6 +139,7 @@ impl Pairing {
             .enable_io()
             .build()?;
         let told = Told::listen(&runtime)?;
+        let _entered = runtime.enter();
         let mut nexus = Command::new(&self.nexus_executable.0)
             .stdin(Stdio::piped())
             .spawn()?;
@@ -149,30 +149,19 @@ impl Pairing {
         {
             Ok(child) => child,
             Err(error) => {
-                nexus.stop();
+                nexus.stop(&runtime);
                 return Err(error.into());
             }
         };
-        let (nexus_ended, translator_ended) = match nexus
-            .ended()
-            .and_then(|nexus_ended| Ok((nexus_ended, translator.ended()?)))
-        {
-            Ok(ended) => ended,
-            Err(error) => {
-                nexus.stop();
-                translator.stop();
-                return Err(error);
-            }
-        };
         let user_id = UserId(i64::from(Uid::current().as_raw()));
-        let translator_process = ProcessId(i64::from(translator.id()));
         let bootstrapped = (|| -> Result<(), Failure> {
+            let translator_process = translator.id().ok_or("translator ended unbootstrapped")?;
             nexus.bootstrap(&NexusBootstrap {
                 place: self.place.clone(),
                 admission: self.admission.clone(),
                 peer_identity: PeerIdentity {
                     user_id,
-                    process_id: translator_process,
+                    process_id: ProcessId(i64::from(translator_process)),
                 },
                 instance_id: InstanceId::fresh()?,
             })?;
@@ -183,22 +172,24 @@ impl Pairing {
             })
         })();
         if let Err(error) = bootstrapped {
-            nexus.stop();
-            translator.stop();
-            return match runtime.block_on(told.awaited(&nexus_ended, &translator_ended))? {
+            nexus.stop(&runtime);
+            translator.stop(&runtime);
+            return match runtime.block_on(told.awaited(&mut nexus, &mut translator))? {
                 Ending::Told(stopped) => Ok(stopped),
-                Ending::Nexus | Ending::Translator => Err(error),
+                Ending::Nexus(_) | Ending::Translator(_) => Err(error),
             };
         }
 
-        let ending = runtime.block_on(told.awaited(&nexus_ended, &translator_ended));
-        nexus.stop();
-        translator.stop();
+        let ending = runtime.block_on(told.awaited(&mut nexus, &mut translator));
+        nexus.stop(&runtime);
+        translator.stop(&runtime);
         match ending? {
             Ending::Told(stopped) => Ok(stopped),
-            Ending::Nexus => Err(format!("paired process ended: the Nexus {}", nexus.id()).into()),
-            Ending::Translator => {
-                Err(format!("paired process ended: the translator {}", translator.id()).into())
+            Ending::Nexus(status) => {
+                Err(format!("paired process ended: the Nexus, {status}").into())
+            }
+            Ending::Translator(status) => {
+                Err(format!("paired process ended: the translator, {status}").into())
             }
         }
     }
@@ -208,8 +199,10 @@ impl Pairing {
 enum Ending {
     /// The launcher was told to end, by the signal it names.
     Told(PairStopped),
-    Nexus,
-    Translator,
+    /// The Nexus ended, with the status it ended with.
+    Nexus(std::process::ExitStatus),
+    /// The translator ended, with the status it ended with.
+    Translator(std::process::ExitStatus),
 }
 
 /// The signals that tell the launcher to end, read as events.
@@ -229,21 +222,23 @@ impl Told {
         })
     }
 
-    /// Waits for the first event: a signal caught, or a child's pidfd
-    /// readable once it ends. A signal is read first of what is ready, and a
+    /// Waits for the first event: a signal caught, or a child's end, as
+    /// tokio's wait on it returns. A signal is read first of what is ready, and a
     /// child's end is read as the reason only once the driver has turned
     /// again with no signal caught: a signal to the whole group is pending at
     /// the launcher before any child can end of it, but its handler runs as
     /// the poll that returned the child's end returns, so what the handler
     /// writes reaches the driver on its next turn.
-    async fn awaited(mut self, nexus: &OwnedFd, translator: &OwnedFd) -> Result<Ending, Failure> {
-        let nexus = AsyncFd::with_interest(nexus.as_fd(), Interest::READABLE)?;
-        let translator = AsyncFd::with_interest(translator.as_fd(), Interest::READABLE)?;
+    async fn awaited(
+        mut self,
+        nexus: &mut Child,
+        translator: &mut Child,
+    ) -> Result<Ending, Failure> {
         let ended = tokio::select! {
             biased;
             stopped = self.told() => return Ok(Ending::Told(stopped)),
-            ended = nexus.readable() => ended.map(|_| Ending::Nexus)?,
-            ended = translator.readable() => ended.map(|_| Ending::Translator)?,
+            ended = nexus.wait() => Ending::Nexus(ended?),
+            ended = translator.wait() => Ending::Translator(ended?),
         };
         Ok(self.caught().await.map_or(ended, Ending::Told))
     }
@@ -274,18 +269,15 @@ trait Paired {
     /// input.
     fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure>;
 
-    fn pid(&self) -> Pid;
-
-    /// A pidfd that becomes readable when the process ends.
-    fn ended(&self) -> Result<OwnedFd, Failure>;
-
-    /// Asks the process to end, unless it has, and waits for it.
-    fn stop(&mut self);
+    /// Asks the process to end, unless it has, and waits for it on the
+    /// launcher's runtime.
+    fn stop(&mut self, runtime: &Runtime);
 }
 
 impl Paired for Child {
     fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure> {
-        let mut input = self.stdin.take().ok_or("bootstrap pipe")?;
+        let mut input =
+            std::fs::File::from(self.stdin.take().ok_or("bootstrap pipe")?.into_owned_fd()?);
         input.write_frame(
             &value.signalize()?,
             FrameCapacity::from(signal::MAXIMUM_SIGNAL_BYTES),
@@ -294,22 +286,14 @@ impl Paired for Child {
         Ok(())
     }
 
-    fn pid(&self) -> Pid {
-        Pid::from_raw(i32::try_from(self.id()).expect("child pid fits i32"))
-    }
-
-    fn ended(&self) -> Result<OwnedFd, Failure> {
-        Ok(rustix::process::pidfd_open(
-            rustix::process::Pid::from_child(self),
-            rustix::process::PidfdFlags::empty(),
-        )?)
-    }
-
-    fn stop(&mut self) {
+    fn stop(&mut self, runtime: &Runtime) {
         if let Ok(Some(_)) = self.try_wait() {
             return;
         }
-        let _ = kill(self.pid(), ProcessSignal::SIGTERM);
-        let _ = self.wait();
+        if let Some(pid) = self.id() {
+            let pid = Pid::from_raw(i32::try_from(pid).expect("child pid fits i32"));
+            let _ = kill(pid, ProcessSignal::SIGTERM);
+        }
+        let _ = runtime.block_on(self.wait());
     }
 }

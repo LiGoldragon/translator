@@ -1,5 +1,19 @@
 # Upgrades
 
+## translator-serving 0.15.1 — the pair waits on its children through tokio::process
+
+The pair launcher spawns the Nexus and its translator with
+`tokio::process::Command` and waits on each with `Child::wait`, where it held
+a pidfd for each in an `AsyncFd`. Every `AsyncFd` constructor is deprecated
+or `unsafe` from tokio 1.53.3, and this crate forbids `unsafe`; the move keeps
+the gate green on the newest tokio. A paired process that ends is now
+reported with its exit status in place of its process id; the message still
+begins `paired process ended: the Nexus` or `the translator`. No API changes.
+
+Which commit a consumer pins: translator-serving at the commit that carries
+this entry; translator-client, translator-contract and the root crate as the
+entry below says.
+
 ## translator 0.14.1, translator-client 0.10.0, translator-contract 0.7.0, translator-serving 0.15.0 — the sub-crates rejoin the workspace on Signal 18.0.0
 
 The three sub-crates move onto signal 18.0.0 (1ba7c85), translator 0.14.0
