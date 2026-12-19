@@ -1,7 +1,6 @@
 //! A translator's two sockets, each accepted on a thread of its own and each
 //! connection served on a thread of its own.
 
-use std::borrow::Borrow;
 use std::convert::Infallible;
 use std::io::ErrorKind;
 use std::os::unix::net::UnixStream;
@@ -11,19 +10,18 @@ use std::sync::Arc;
 use nexus::{Acknowledging, Listening as ListeningInput, ListeningQuery};
 use nexus_exchange::{AdmissionAccess, Named, RetryingAccept, UnixAdmission};
 use nexus_querying::{Patience, Querying};
-use nexus_serving::{
-    BootstrapReply, BootstrapReturn, BootstrapReturning, OwnedListener, SocketBinding, SocketPaths,
-};
+use nexus_serving::{BootstrapReturn, OwnedListener, SocketBinding, SocketPaths};
 use shared_translator::placement::Place;
 use signal::{Delivery, FrameCapacity};
 
+use crate::bootstrap::TranslatorStartup;
 use crate::budget::ValidTextBudget;
 use crate::calling::NexusCalling;
 use crate::connection::{Connection, ConnectionServing};
 use crate::error::TranslatorError;
 use crate::generated::EmissionAnswering;
+use crate::generated::Endpoint;
 pub use crate::generated::TranslatorServing;
-use crate::generated::{Endpoint, TranslatorBootstrap};
 use crate::translating::{MetaTranslating, PublicTranslating, Translator};
 
 /// Both translator sockets of the place the bootstrap names are bound, the
@@ -36,33 +34,11 @@ where
     T::MetaCall: ListeningQuery,
     T::MetaResponse: Acknowledging,
 {
-    fn serve<Bootstrap: Borrow<TranslatorBootstrap>>(
+    fn serve<Startup: Into<TranslatorStartup>>(
         translator: Self,
-        bootstrap: Bootstrap,
+        startup: Startup,
     ) -> Result<Infallible, TranslatorError> {
-        translator.serve_pair(bootstrap.borrow(), None)
-    }
-}
-
-pub(crate) trait PairServing {
-    fn serve_pair(
-        self,
-        bootstrap: &TranslatorBootstrap,
-        launcher: Option<BootstrapReturn>,
-    ) -> Result<Infallible, TranslatorError>;
-}
-
-impl<T> PairServing for T
-where
-    T: PublicTranslating + MetaTranslating + EmissionAnswering,
-    T::MetaCall: ListeningQuery,
-    T::MetaResponse: Acknowledging,
-{
-    fn serve_pair(
-        self,
-        bootstrap: &TranslatorBootstrap,
-        launcher: Option<BootstrapReturn>,
-    ) -> Result<Infallible, TranslatorError> {
+        let (bootstrap, launcher) = startup.into().into_parts();
         let admission = UnixAdmission::try_from(&bootstrap.admission)
             .map_err(|message| TranslatorError::Signal(message.into()))?;
         let budget = ValidTextBudget::try_from(&bootstrap.text_limits)
@@ -71,8 +47,8 @@ where
         let public = OwnedListener::bind(paths.translator).map_err(TranslatorError::Io)?;
         let meta = OwnedListener::bind(paths.meta_translator).map_err(TranslatorError::Io)?;
         let listening = Listening {
-            translator: Arc::new(self),
-            place: Arc::new(bootstrap.place.clone()),
+            translator: Arc::new(translator),
+            place: Arc::new(bootstrap.place),
             admission,
             budget,
         };
@@ -133,10 +109,8 @@ where
                 "Listening was not acknowledged".into(),
             ));
         }
-        if let Some(reply) = launcher.take()
-            && let Err(error) = reply.report(BootstrapReply::Listening)
-        {
-            eprintln!("Translator could not report readiness to the pair launcher: {error}");
+        if let Some(reply) = launcher.take() {
+            reply.translator_acknowledged();
         }
         if exchange.delivery()?.is_some() {
             return Err(TranslatorError::Signal(

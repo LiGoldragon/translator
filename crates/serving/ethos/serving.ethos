@@ -2,13 +2,14 @@ Library
 [ :shared_translator:[ Place ]            ; imports
   :nexus_exchange:[ Admission ]
   :nexus:[ Unobserved ]
+  :nexus_serving:[ Bootstrapped ]
   :signal:[ Signalizable ]
+  :crate:bootstrap:[ TranslatorStartup ]
   :crate:translating:[ Translator ]
   :crate:calling:[ EmissionRestoring ]
   :crate:error:[ TranslatorError ]
   :translator_contract:[ Enveloping Emittable ]
-  :std:borrow:[ Borrow ]
-  :std:convert:[ AsRef Infallible ]
+  :std:convert:[ AsRef Infallible Into ]
   :core:primitive:[ str ] ]
 [ Endpoint.[ Public Meta ]                             ; types
   NodeLimit.Integer
@@ -27,14 +28,14 @@ Library
                       []
                       [ emitted.{ [ Emission ] [ Result<Outcome Unobserved> ] } ] }
   BootstrapReading.{ [ Sized ] [] []                  ; the one bootstrap frame the pair launcher writes on
-                     [ read_standard_input:[ Result<Self TranslatorError> ] ] }  ;   standard input, which is then closed
+                     [ read_standard_input:[ Result<Bootstrapped<Self> TranslatorError> ] ] }  ;   standard input, which is then closed
   Budgeting.{ [] [ Budget ] []                        ; a fresh budget for reading one request's text; the
               [ budget.[ Budget ] ] }                 ;   codec's own Budget, where the text feature has the codec
   PairReading.{ [ Sized ] [] []                       ; the launcher's arguments: the place's datom, the two
                 [ from_arguments:{ [ ⟦String⟧ ] [ Result<Self LaunchFailure> ] } ] }  ;   executables, the admission, the text limits
   PairRunning.[ launch:{ [ Self ] [ Result<PairStopped LaunchFailure> ] } ]  ; the pair started, each given its bootstrap; ends stopped when told, otherwise in failure
   IntegerArguments.[ integer!{ [ AsRef<str> ] [ Result<Integer LaunchFailure> ] } ]  ; the next argument as an integer, the name naming it when missing
-  TranslatorServing.[ serve:{ [ Self Borrow<TranslatorBootstrap> ]  ; both sockets of the bootstrap's place served; ends only
+  TranslatorServing.[ serve:{ [ Self Into<TranslatorStartup> ]  ; both sockets of the bootstrap's place served; ends only
                               [ Result<Infallible TranslatorError> ] } ]  ;   when the ordinary listener fails
   Translating.{ [ Translator ]                        ; what a Nexus's translator names beside its Nexus: the
                 [ PublicCall<Enveloping>               ;   call each of the Nexus's two sockets answers, and

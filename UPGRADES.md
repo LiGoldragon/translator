@@ -1,5 +1,13 @@
 # Upgrades
 
+## serving 0.15.5, client 0.10.3, contract 0.7.3 — paired readiness
+
+Build the launcher and both members together against Nexus serving 0.13.7.
+The bootstrap values are unchanged, but readiness is now an explicit
+one-shot Signal reply, not a raw byte. A translator using
+`TranslatorRunning::run` needs no change to its main. The client and
+contract revisions update the shared Nexus pin only.
+
 ## Translator workspace: 0.14.5, client 0.10.1, contract 0.7.1, serving 0.15.3
 
 - The client, contract and serving crates return to the workspace and the Nix

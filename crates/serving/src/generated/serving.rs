@@ -140,7 +140,10 @@ pub trait EmissionAnswering: crate::translating::Translator {
 }
 #[rustfmt::skip]
 pub trait BootstrapReading: Sized {
-    fn read_standard_input() -> core::result::Result<Self, crate::error::TranslatorError>
+    fn read_standard_input() -> core::result::Result<
+        nexus_serving::Bootstrapped<Self>,
+        crate::error::TranslatorError,
+    >
     where
         Self: Sized;
 }
@@ -172,7 +175,7 @@ pub trait IntegerArguments {
 }
 #[rustfmt::skip]
 pub trait TranslatorServing {
-    fn serve<N: std::borrow::Borrow<TranslatorBootstrap>>(
+    fn serve<N: std::convert::Into<crate::bootstrap::TranslatorStartup>>(
         input_0: Self,
         input_1: N,
     ) -> core::result::Result<std::convert::Infallible, crate::error::TranslatorError>

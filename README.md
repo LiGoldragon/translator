@@ -97,6 +97,22 @@ translator its own bootstrap with the text budget. The translator says
 Listening on the Nexus's meta socket, receives Acknowledged, and keeps that
 connection open while it serves. The launcher ends the other child when one
 ends, and the kernel ends both children if the launcher is killed.
+
+For a paired systemd unit, run the launcher as the main process with
+`Type=notify` and `NotifyAccess=main`. The launcher alone reads
+`NOTIFY_SOCKET`; its children do not inherit it. On each bootstrap channel
+it attaches a return capability and expects one typed Signal frame:
+`NexusListening` when the Nexus publishes public, and
+`TranslatorAcknowledged` after both translator sockets bind and the Nexus
+acknowledges Listening. The launcher sends `READY=1` once only after both
+replies match. Missing or unusable manager addresses and bad member replies
+are reported without stopping the pair. Without the explicit capability,
+members send no bootstrap reply.
+
+A dependent service can order itself after the notify unit and dial once.
+The receiver that waits for the launcher datagram is a test fixture, not a
+shipped client.
+
 A translator implements `Translator`, `PublicTranslating`,
 `MetaTranslating` and `EmissionAnswering` for its own type, or, where its
 Nexus's contracts bear the traits of `translator-contract`, `Translator` and

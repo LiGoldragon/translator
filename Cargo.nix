@@ -733,7 +733,7 @@ rec {
           "default" = [ "std" "general" "errno" ];
           "rustc-dep-of-std" = [ "core" "no_std" ];
         };
-        resolvedDefaultFeatures = [ "auxvec" "elf" "errno" "general" "ioctl" "no_std" "prctl" ];
+        resolvedDefaultFeatures = [ "auxvec" "elf" "errno" "general" "if_ether" "ioctl" "net" "netlink" "no_std" "prctl" "xdp" ];
       };
       "log" = rec {
         crateName = "log";
@@ -889,8 +889,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "bb140d7871931483f332cf0746f40ca36753dd7e";
-          sha256 = "0jir3l7ybqrknwnvibl0y4kd8i281ilfbj6wrcd8paw138hnpl08";
+          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
+          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
         };
         dependencies = [
           {
@@ -945,8 +945,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "bb140d7871931483f332cf0746f40ca36753dd7e";
-          sha256 = "0jir3l7ybqrknwnvibl0y4kd8i281ilfbj6wrcd8paw138hnpl08";
+          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
+          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
         };
         libName = "nexus_exchange";
         dependencies = [
@@ -991,8 +991,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "bb140d7871931483f332cf0746f40ca36753dd7e";
-          sha256 = "0jir3l7ybqrknwnvibl0y4kd8i281ilfbj6wrcd8paw138hnpl08";
+          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
+          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
         };
         libName = "nexus_querying";
         dependencies = [
@@ -1016,13 +1016,13 @@ rec {
       };
       "nexus-serving" = rec {
         crateName = "nexus-serving";
-        version = "0.13.6";
+        version = "0.13.7";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "bb140d7871931483f332cf0746f40ca36753dd7e";
-          sha256 = "0jir3l7ybqrknwnvibl0y4kd8i281ilfbj6wrcd8paw138hnpl08";
+          rev = "5d7bd9b832c7f9c73e4c75fb1a21216981bcc002";
+          sha256 = "12nrspbfh7ml17cg9x4jc816yrjdprzkhl335w6gh3rhrz3vy5p0";
         };
         libName = "nexus_serving";
         dependencies = [
@@ -1056,6 +1056,11 @@ rec {
             packageId = "rkyv";
             usesDefaultFeatures = false;
             features = [ "std" "bytecheck" "little_endian" "pointer_width_32" "unaligned" ];
+          }
+          {
+            name = "rustix";
+            packageId = "rustix";
+            features = [ "fs" "net" ];
           }
           {
             name = "signal";
@@ -1606,7 +1611,7 @@ rec {
           "thread" = [ "linux-raw-sys/prctl" ];
           "use-libc" = [ "libc_errno" "libc" ];
         };
-        resolvedDefaultFeatures = [ "alloc" "default" "fs" "process" "std" ];
+        resolvedDefaultFeatures = [ "alloc" "default" "fs" "net" "process" "std" ];
       };
       "rustversion" = rec {
         crateName = "rustversion";
@@ -2148,7 +2153,7 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.10.2";
+        version = "0.10.3";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
@@ -2194,7 +2199,7 @@ rec {
       };
       "translator-contract" = rec {
         crateName = "translator-contract";
-        version = "0.7.2";
+        version = "0.7.3";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/contract; };
         libName = "translator_contract";
@@ -2246,7 +2251,7 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.15.4";
+        version = "0.15.5";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";
@@ -2301,7 +2306,7 @@ rec {
             name = "tokio";
             packageId = "tokio";
             usesDefaultFeatures = false;
-            features = [ "macros" "net" "process" "rt" "signal" ];
+            features = [ "macros" "net" "process" "rt" "signal" "time" ];
           }
           {
             name = "translator";

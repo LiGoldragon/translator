@@ -71,7 +71,7 @@ mod translating;
 
 #[cfg(feature = "text")]
 pub use adapter::{Translating, TranslatorRunning};
-pub use bootstrap::BootstrapReading;
+pub use bootstrap::{BootstrapReading, TranslatorStartup};
 pub use budget::ValidTextBudget;
 pub use calling::{EmissionRestoring, NexusCalling};
 #[cfg(feature = "text")]

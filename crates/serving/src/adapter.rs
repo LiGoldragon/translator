@@ -21,7 +21,6 @@ use std::convert::Infallible;
 
 use datom_codec::{Composing, Datomizable};
 use nexus::Unobserved;
-use nexus_serving::{BootstrapReturn, BootstrapReturning};
 use shared_translator::Caller;
 use signal::Signalizable;
 use translator_contract::{Answered, Emittable, Enveloping, NexusFailure};
@@ -31,7 +30,7 @@ use crate::calling::NexusCalling;
 use crate::error::TranslatorError;
 use crate::generated::{EmissionAnswering, TranslatorBootstrap};
 pub use crate::generated::{Translating, TranslatorRunning};
-use crate::server::PairServing;
+use crate::server::TranslatorServing;
 use crate::translating::{MetaTranslating, PublicTranslating};
 
 /// The call the public socket of `Own`'s Nexus answers.
@@ -117,11 +116,8 @@ where
 /// the pair launcher writes on standard input is read, and both translator
 /// sockets of the place it names are served. It ends only when the ordinary
 /// listener fails.
-impl<Served: PairServing> TranslatorRunning for Served {
+impl<Served: TranslatorServing> TranslatorRunning for Served {
     fn run(translator: Self) -> Result<Infallible, TranslatorError> {
-        let launcher = BootstrapReturn::from_bootstrap_channel(&std::io::stdin())
-            .map_err(TranslatorError::Io)?;
-        let bootstrap = TranslatorBootstrap::read_standard_input()?;
-        translator.serve_pair(&bootstrap, launcher)
+        Self::serve(translator, TranslatorBootstrap::read_standard_input()?)
     }
 }

@@ -15,21 +15,19 @@
 
 use std::ffi::OsStr;
 use std::future::{Future, pending};
-use std::io::{self, Write};
-use std::net::Shutdown;
+use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::process::Stdio;
 
-use nexus_exchange::{Admission, FrameDeadline, RetryDelay, UnixAdmission};
-use nexus_serving::Bootstrap;
+use nexus_exchange::{Admission, AdmissionAccess, FrameDeadline, RetryDelay, UnixAdmission};
+use nexus_serving::{Bootstrap, BootstrapSending};
 use nix::sys::prctl::set_pdeathsig;
 use nix::sys::signal::{Signal as ProcessSignal, kill};
 use nix::unistd::{Pid, getpid, getppid};
 use shared_translator::placement::{
     Place, Preparable, runtime_path, state_path, validate_place_name,
 };
-use shared_translator::{FrameCapacity, FrameWriting, Signalizable};
 use tokio::process::{Child, Command};
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
@@ -40,9 +38,7 @@ use crate::generated::{
     PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use crate::generated::{PairReading, PairRunning};
-use crate::readiness::{
-    ManagerNotification, ManagerNotifying, NOTIFY_SOCKET, PairReadiness, PairReplies,
-};
+use crate::readiness::{ManagerNotification, NOTIFY_SOCKET, PairReplies};
 
 /// What goes wrong inside a launch, said in words once it reaches the
 /// launcher's caller as a [`LaunchFailure`].
@@ -141,19 +137,17 @@ impl Pairing {
 
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_io()
+            .enable_time()
             .build()?;
         let told = Told::listen(&runtime)?;
-        let address = std::env::var_os(NOTIFY_SOCKET);
-        let notification = match ManagerNotification::from_address(address.as_deref()) {
-            Ok(notification) => notification,
-            Err(error) => {
-                eprintln!("Pair launcher invalid {NOTIFY_SOCKET} {address:?}: {error}");
-                None
-            }
-        };
+        let notification =
+            ManagerNotification::configured(std::env::var_os(NOTIFY_SOCKET).as_deref());
+        let admission = UnixAdmission::try_from(&self.admission)
+            .map_err(|detail| io::Error::new(io::ErrorKind::InvalidInput, detail))?;
         let _entered = runtime.enter();
-        let (mut nexus, mut nexus_channel) = spawn_pair_member(self.nexus_executable.0.as_ref())?;
-        let (mut translator, mut translator_channel) =
+        let (mut nexus, mut nexus_channel, nexus_input) =
+            spawn_pair_member(self.nexus_executable.0.as_ref())?;
+        let (mut translator, mut translator_channel, translator_input) =
             match spawn_pair_member(self.translator_executable.0.as_ref()) {
                 Ok(member) => member,
                 Err(error) => {
@@ -162,16 +156,24 @@ impl Pairing {
                 }
             };
         let bootstrapped = (|| -> Result<(), Failure> {
-            nexus_channel.bootstrap(&Bootstrap {
-                place: self.place.clone(),
-                admission: self.admission.clone(),
-            })?;
-            translator_channel.bootstrap(&TranslatorBootstrap {
-                place: self.place.clone(),
-                admission: self.admission.clone(),
-                text_limits: self.text_limits.clone(),
-            })
+            nexus_channel.send_bootstrap(
+                &nexus_input,
+                &Bootstrap {
+                    place: self.place.clone(),
+                    admission: self.admission.clone(),
+                },
+            )?;
+            translator_channel.send_bootstrap(
+                &translator_input,
+                &TranslatorBootstrap {
+                    place: self.place.clone(),
+                    admission: self.admission.clone(),
+                    text_limits: self.text_limits.clone(),
+                },
+            )?;
+            Ok(())
         })();
+        drop((nexus_input, translator_input));
         if let Err(error) = bootstrapped {
             nexus.stop(&runtime);
             translator.stop(&runtime);
@@ -188,7 +190,7 @@ impl Pairing {
         let ending = runtime.block_on(told.awaited(
             &mut nexus,
             &mut translator,
-            replies.notify_when_ready(notification),
+            replies.notify_when_ready(notification, admission.deadline()),
         ));
         nexus.stop(&runtime);
         translator.stop(&runtime);
@@ -207,12 +209,12 @@ impl Pairing {
 /// Tie the process to the launcher before it can read a Bootstrap or open
 /// a Matrix. A pipe would depend on the child being running and watching it;
 /// this also ends a blocked or stopped child if the launcher is killed.
-fn spawn_pair_member(executable: &OsStr) -> io::Result<(Child, UnixStream)> {
+fn spawn_pair_member(executable: &OsStr) -> io::Result<(Child, UnixStream, UnixStream)> {
     let (launcher_channel, bootstrap_channel) = UnixStream::pair()?;
     let launcher = getpid();
     let mut command = Command::new(executable);
     command
-        .stdin(Stdio::from(OwnedFd::from(bootstrap_channel)))
+        .stdin(Stdio::from(OwnedFd::from(bootstrap_channel.try_clone()?)))
         .env_remove(NOTIFY_SOCKET);
     // SAFETY: the post-fork closure calls only the Linux parent-death prctl
     // and getppid via nix, and converts errno without allocating. It takes
@@ -229,7 +231,7 @@ fn spawn_pair_member(executable: &OsStr) -> io::Result<(Child, UnixStream)> {
         });
     }
     let child = command.spawn()?;
-    Ok((child, launcher_channel))
+    Ok((child, launcher_channel, bootstrap_channel))
 }
 
 /// What ended the pair's run.
@@ -315,23 +317,6 @@ impl Told {
             stopped = self.told() => Some(stopped),
             () = tokio::task::yield_now() => None,
         }
-    }
-}
-
-/// Sends the one bootstrap frame, then leaves the return direction open.
-trait Bootstrapping {
-    fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure>;
-}
-
-impl Bootstrapping for UnixStream {
-    fn bootstrap(&mut self, value: &impl Signalizable) -> Result<(), Failure> {
-        self.write_frame(
-            &value.signalize()?,
-            FrameCapacity::from(signal::MAXIMUM_SIGNAL_BYTES),
-        )?;
-        self.flush()?;
-        self.shutdown(Shutdown::Write)?;
-        Ok(())
     }
 }
 

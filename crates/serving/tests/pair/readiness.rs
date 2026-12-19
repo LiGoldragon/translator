@@ -7,17 +7,20 @@ use super::{
 };
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneWriting};
 use nexus_serving::{
-    Bootstrap, BootstrapReading, BootstrapReturn, BootstrapReturning, EmissionLane, Listeners,
-    Listening, MetaConnection, MetaServing, SocketPaths,
+    Bootstrap, BootstrapReply, Bootstrapped, EmissionLane, Listening, MetaConnection, MetaServing,
+    SocketPaths,
 };
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::inotify::{AddWatchFlags, InitFlags, Inotify};
 use nix::sys::signal::{Signal as ProcessSignal, kill};
 use nix::unistd::Pid;
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
+use signal::{Framable, FrameCapacity, FrameWriting, Signalizable};
 use std::ffi::OsStr;
+use std::fs::File;
 use std::io::{ErrorKind, Read, Write};
-use std::os::fd::AsFd;
+use std::net::Shutdown;
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::linux::net::SocketAddrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{SocketAddr, UnixDatagram, UnixListener, UnixStream};
@@ -26,7 +29,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 use translator_serving::{
-    NOTIFY_SOCKET, PairReading, PairRunning, Pairing, READY_DATAGRAM, TranslatorRunning,
+    NOTIFY_SOCKET, PairReading, PairRunning, Pairing, READY_DATAGRAM, TranslatorBootstrap,
+    TranslatorRunning,
 };
 
 const PAIR_ROOT: &str = "TEST_READY_PAIR_ROOT";
@@ -39,6 +43,8 @@ const WAIT: Duration = Duration::from_secs(5);
 enum ReadyOrder {
     AcknowledgedLast,
     NexusPublicLast,
+    NexusEof,
+    SwappedReplies,
 }
 
 impl ReadyOrder {
@@ -46,6 +52,8 @@ impl ReadyOrder {
         match self {
             Self::AcknowledgedLast => "ack",
             Self::NexusPublicLast => "public",
+            Self::NexusEof => "nexus-eof",
+            Self::SwappedReplies => "swapped-replies",
         }
     }
 }
@@ -61,7 +69,7 @@ impl ReadyFixture {
         }
     }
 
-    fn launch(&self, address: &OsStr, order: ReadyOrder) -> TranslatorChild {
+    fn launch(&self, address: Option<&OsStr>, order: ReadyOrder) -> TranslatorChild {
         let executable = std::env::current_exe().unwrap();
         for role in ["nexus", "translator"] {
             let path = self.0.join(role);
@@ -78,12 +86,18 @@ impl ReadyFixture {
                 std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
             }
         }
+        let mut command = Command::new(executable);
+        command
+            .args(["--exact", "readiness::readiness_launcher", "--nocapture"])
+            .env(PAIR_ROOT, &self.0)
+            .env(PAIR_ORDER, order.name());
+        if let Some(address) = address {
+            command.env(NOTIFY_SOCKET, address);
+        } else {
+            command.env_remove(NOTIFY_SOCKET);
+        }
         TranslatorChild(
-            Command::new(executable)
-                .args(["--exact", "readiness::readiness_launcher", "--nocapture"])
-                .env(PAIR_ROOT, &self.0)
-                .env(PAIR_ORDER, order.name())
-                .env(NOTIFY_SOCKET, address)
+            command
                 .stdout(Stdio::null())
                 .stderr(Stdio::piped())
                 .spawn()
@@ -126,26 +140,27 @@ fn readiness_child() {
         std::env::var_os(NOTIFY_SOCKET).is_none(),
         "the manager address stays in the launcher"
     );
+    let order = std::env::var(PAIR_ORDER).unwrap();
+    if order == ReadyOrder::NexusEof.name() || order == ReadyOrder::SwappedReplies.name() {
+        scripted_replies(&role, &order);
+    }
     if role == "translator" {
         let Err(error) = PairedTranslator::run(PairedTranslator);
         panic!("translator stopped: {error}");
     }
     assert_eq!(role, "nexus");
     let root = PathBuf::from(std::env::var_os(PAIR_ROOT).unwrap());
-    let order = std::env::var(PAIR_ORDER).unwrap();
-    let input = std::io::stdin();
-    let reply = BootstrapReturn::from_bootstrap_channel(&input).unwrap();
-    let bootstrap = Bootstrap::read_bootstrap(input.lock()).unwrap();
-    let reply = reply.expect("the launcher supplied a return channel");
-    let listeners = Listeners::<Paired>::bind(&bootstrap.place, admission()).unwrap();
-    let held = if order == ReadyOrder::AcknowledgedLast.name() {
-        reply
-            .report(listeners.publish_public(listeners.stage_public().unwrap()))
-            .unwrap();
-        None
-    } else {
-        Some(reply)
-    };
+    let startup = Bootstrapped::<Bootstrap>::read(std::io::stdin().lock()).unwrap();
+    nix::unistd::close(0).unwrap();
+    let listeners = startup.bind_listeners::<Paired>().unwrap();
+    if order == "standalone" {
+        listeners.publish_public(listeners.stage_public().unwrap());
+        remain_running();
+    }
+    let publish_last = order == ReadyOrder::NexusPublicLast.name();
+    if !publish_last {
+        listeners.publish_public(listeners.stage_public().unwrap());
+    }
 
     // Admit the translator's real Listening exchange, but let the fixture
     // hold the acknowledgement until the waiting client asks it to proceed.
@@ -173,12 +188,10 @@ fn readiness_child() {
         Arc::clone(&lane),
     ));
     receipt.recv_timeout(WAIT).unwrap();
-    if let Some(reply) = held {
+    if publish_last {
         gate.write_all(&EVENT).unwrap();
         gate.read_exact(&mut [0]).unwrap();
-        reply
-            .report(listeners.publish_public(listeners.stage_public().unwrap()))
-            .unwrap();
+        listeners.publish_public(listeners.stage_public().unwrap());
     }
     loop {
         let connection = listeners.accept_meta().unwrap();
@@ -188,6 +201,42 @@ fn readiness_child() {
             admission(),
             Arc::clone(&lane),
         ));
+    }
+}
+
+// Negative-protocol children retain no bootstrap handles once they have
+// scripted their reply. Staying alive makes the launcher observe the socket,
+// not a child exit that would stop the pair before it could read readiness.
+fn scripted_replies(role: &str, order: &str) -> ! {
+    let input = std::io::stdin();
+    let mut outbound = File::from(input.as_fd().try_clone_to_owned().unwrap());
+    let mut input = input.lock();
+    if role == "nexus" {
+        let _ = Bootstrapped::<Bootstrap>::read(&mut input).unwrap();
+    } else {
+        let _ = Bootstrapped::<TranslatorBootstrap>::read(&mut input).unwrap();
+    }
+    drop(input);
+    nix::unistd::close(0).unwrap();
+    let reply = match (role, order == ReadyOrder::NexusEof.name()) {
+        ("nexus", true) => None,
+        ("nexus", false) => Some(BootstrapReply::TranslatorAcknowledged),
+        ("translator", true) => Some(BootstrapReply::TranslatorAcknowledged),
+        ("translator", false) => Some(BootstrapReply::NexusListening),
+        _ => unreachable!(),
+    };
+    if let Some(reply) = reply {
+        outbound
+            .write_frame(&reply.signalize().unwrap(), FrameCapacity::default())
+            .unwrap();
+    }
+    drop(outbound);
+    remain_running();
+}
+
+fn remain_running() -> ! {
+    loop {
+        std::thread::park();
     }
 }
 
@@ -254,7 +303,7 @@ fn client_waits_for_pair(
     let watch = Inotify::init(InitFlags::IN_CLOEXEC | InitFlags::IN_NONBLOCK).unwrap();
     watch.add_watch(runtime, AddWatchFlags::IN_CREATE).unwrap();
     let gate = UnixListener::bind(fixture.0.join("gate.sock")).unwrap();
-    let mut launcher = fixture.launch(address, order);
+    let mut launcher = fixture.launch(Some(address), order);
     let deadline = Instant::now() + WAIT;
     loop {
         readable(&watch);
@@ -336,7 +385,10 @@ fn invalid_notification_address_is_reported_but_the_pair_serves() {
     let fixture = ReadyFixture(fixture("invalid-notify"));
     let paths = SocketPaths::<Paired>::from(&ReadyFixture::place(&fixture.0));
     let gate = UnixListener::bind(fixture.0.join("gate.sock")).unwrap();
-    let mut launcher = fixture.launch(OsStr::new("relative.sock"), ReadyOrder::AcknowledgedLast);
+    let mut launcher = fixture.launch(
+        Some(OsStr::new("relative.sock")),
+        ReadyOrder::AcknowledgedLast,
+    );
     readable(&gate);
     let (mut gate, _) = gate.accept().unwrap();
     gate.write_all(&EVENT).unwrap();
@@ -351,7 +403,7 @@ fn invalid_notification_address_is_reported_but_the_pair_serves() {
         .read_to_string(&mut reported)
         .unwrap();
     assert!(
-        reported.contains(&format!("invalid {NOTIFY_SOCKET}")),
+        reported.contains("ManagerAddressUnusable") && reported.contains("InvalidInput"),
         "{reported}"
     );
 }
@@ -359,7 +411,7 @@ fn invalid_notification_address_is_reported_but_the_pair_serves() {
 fn assert_failed_pair_sends_nothing(fixture: ReadyFixture) {
     let target = fixture.0.join("notify.sock");
     let receiver = UnixDatagram::bind(&target).unwrap();
-    let mut launcher = fixture.launch(target.as_os_str(), ReadyOrder::AcknowledgedLast);
+    let mut launcher = fixture.launch(Some(target.as_os_str()), ReadyOrder::AcknowledgedLast);
     assert!(!wait_for_launcher(&mut launcher.0).success());
     receiver.set_nonblocking(true).unwrap();
     assert_receives_nothing(&receiver);
@@ -382,18 +434,151 @@ fn no_readiness_when_the_nexus_meta_bind_fails() {
 }
 
 #[test]
-fn no_readiness_when_the_nexus_bootstrap_is_incomplete() {
+fn a_truncated_bootstrap_on_a_real_socket_never_publishes() {
     let fixture = ReadyFixture(fixture("short-bootstrap"));
-    let path = fixture.0.join("nexus");
-    let executable = std::env::current_exe().unwrap();
-    std::fs::write(
-        &path,
-        format!(
-            "#!/bin/sh\nexport {PAIR_ROLE}=nexus\nexec '{}' --exact readiness::readiness_child --nocapture </dev/null\n",
-            executable.display()
-        ),
-    )
+    let (mut socket, mut nexus, frame) = standalone_nexus(&fixture);
+    socket.write_all(&frame[..frame.len() - 1]).unwrap();
+    socket.shutdown(Shutdown::Write).unwrap();
+    assert!(!wait_for_launcher(&mut nexus.0).success());
+    let mut reported = String::new();
+    nexus
+        .0
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut reported)
+        .unwrap();
+    assert!(reported.contains("UnexpectedEof"), "{reported}");
+    assert_eq!(socket.read(&mut [0]).unwrap(), 0);
+    let paths = SocketPaths::<Paired>::from(&ReadyFixture::place(&fixture.0));
+    assert!(!paths.meta.exists() && !paths.public.exists());
+}
+
+#[test]
+fn a_standalone_nexus_publishes_without_writing_back_to_its_socket_stdin() {
+    let fixture = ReadyFixture(fixture("standalone-socket"));
+    let (mut socket, _nexus, frame) = standalone_nexus(&fixture);
+    socket.write_all(&frame).unwrap();
+    socket.shutdown(Shutdown::Write).unwrap();
+    assert_eq!(
+        socket.read(&mut [0]).unwrap(),
+        0,
+        "a standalone reply was sent"
+    );
+    let paths = SocketPaths::<Paired>::from(&ReadyFixture::place(&fixture.0));
+    let deadline = Instant::now() + WAIT;
+    for path in [&paths.meta, &paths.public] {
+        while UnixStream::connect(path).is_err() {
+            assert!(
+                Instant::now() < deadline,
+                "{} did not listen",
+                path.display()
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+fn standalone_nexus(fixture: &ReadyFixture) -> (UnixStream, TranslatorChild, Vec<u8>) {
+    let (socket, input) = UnixStream::pair().unwrap();
+    socket.set_read_timeout(Some(WAIT)).unwrap();
+    let nexus = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "readiness::readiness_child", "--nocapture"])
+        .env(PAIR_ROLE, "nexus")
+        .env(PAIR_ROOT, &fixture.0)
+        .env(PAIR_ORDER, "standalone")
+        .env_remove(NOTIFY_SOCKET)
+        .stdin(Stdio::from(OwnedFd::from(input)))
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let frame = Bootstrap {
+        place: ReadyFixture::place(&fixture.0),
+        admission: nexus_exchange::Admission {
+            frame_deadline: nexus_exchange::FrameDeadline(2000),
+            retry_delay: nexus_exchange::RetryDelay(5),
+        },
+    }
+    .signalize()
+    .unwrap()
+    .framed(FrameCapacity::default())
     .unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_failed_pair_sends_nothing(fixture);
+    (socket, TranslatorChild(nexus), frame)
+}
+
+#[test]
+fn a_translator_reply_and_nexus_eof_do_not_make_the_pair_ready() {
+    let fixture = ReadyFixture(fixture("nexus-eof"));
+    let target = fixture.0.join("notify.sock");
+    let receiver = UnixDatagram::bind(&target).unwrap();
+    let mut launcher = fixture.launch(Some(target.as_os_str()), ReadyOrder::NexusEof);
+    await_reports(
+        &mut launcher.0,
+        &["MemberReplyRejected, NexusListening, Ok(None)"],
+    );
+    receiver
+        .set_read_timeout(Some(Duration::from_millis(100)))
+        .unwrap();
+    assert_receives_nothing(&receiver);
+    stop_launcher(&mut launcher.0);
+    receiver.set_nonblocking(true).unwrap();
+    assert_receives_nothing(&receiver);
+}
+
+#[test]
+fn both_wrong_role_replies_are_diagnosed_without_a_manager_address() {
+    let fixture = ReadyFixture(fixture("swapped-replies"));
+    let mut launcher = fixture.launch(None, ReadyOrder::SwappedReplies);
+    await_reports(
+        &mut launcher.0,
+        &[
+            "ManagerAddressUnusable",
+            "MemberReplyRejected, NexusListening, Ok(Some(TranslatorAcknowledged))",
+            "MemberReplyRejected, TranslatorAcknowledged, Ok(Some(NexusListening))",
+        ],
+    );
+    stop_launcher(&mut launcher.0);
+}
+
+#[test]
+fn a_missing_notification_receiver_is_reported_but_the_pair_keeps_serving() {
+    let fixture = ReadyFixture(fixture("no-notify-receiver"));
+    let paths = SocketPaths::<Paired>::from(&ReadyFixture::place(&fixture.0));
+    let gate = UnixListener::bind(fixture.0.join("gate.sock")).unwrap();
+    let address = fixture.0.join("no-receiver.sock");
+    let mut launcher = fixture.launch(Some(address.as_os_str()), ReadyOrder::AcknowledgedLast);
+    readable(&gate);
+    let (mut gate, _) = gate.accept().unwrap();
+    gate.write_all(&EVENT).unwrap();
+    await_reports(&mut launcher.0, &["ManagerNotificationFailed"]);
+    call_meta_after_start(&paths);
+    stop_launcher(&mut launcher.0);
+}
+
+fn await_reports(launcher: &mut Child, expected: &[&str]) {
+    let stderr = launcher.stderr.as_mut().unwrap();
+    let mut reports = Vec::new();
+    let deadline = Instant::now() + WAIT;
+    while !expected
+        .iter()
+        .all(|item| String::from_utf8_lossy(&reports).contains(item))
+    {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let mut descriptors = [PollFd::new(stderr.as_fd(), PollFlags::POLLIN)];
+        assert_eq!(
+            poll(&mut descriptors, PollTimeout::try_from(left).unwrap()).unwrap(),
+            1,
+            "missing {expected:?}; saw {}",
+            String::from_utf8_lossy(&reports)
+        );
+        let mut chunk = [0; 512];
+        let count = stderr.read(&mut chunk).unwrap();
+        assert!(
+            count > 0,
+            "launcher exited; saw {}",
+            String::from_utf8_lossy(&reports)
+        );
+        reports.extend_from_slice(&chunk[..count]);
+    }
 }

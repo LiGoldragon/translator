@@ -26,7 +26,7 @@ use nix::sys::signal::{Signal as ProcessSignal, kill, killpg};
 use nix::unistd::Pid;
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use translator_serving::{
-    BootstrapReading, PairReading, PairRunning, Pairing, TranslatorBootstrap,
+    BootstrapReading, NOTIFY_SOCKET, PairReading, PairRunning, Pairing, TranslatorBootstrap,
 };
 
 const LAUNCHER: &str = "TRANSLATOR_PAIR_LAUNCHER";
@@ -147,8 +147,11 @@ impl Case {
                     "{name}: the stop is clean: {status} {reported}"
                 );
                 assert!(
-                    reported.is_empty(),
-                    "{name}: a clean stop says nothing: {reported}"
+                    reported.lines().all(|line| {
+                        line.starts_with("(ManagerAddressUnusable,")
+                            || line.starts_with("(MemberReplyRejected,")
+                    }),
+                    "{name}: a clean stop reports no failure other than the fixture's absent readiness: {reported}"
                 );
             }
             Case::Ended(member) => {
@@ -189,6 +192,7 @@ impl Launched {
         let mut launcher = Command::new(std::env::current_exe().expect("this binary"))
             .process_group(0)
             .env(LAUNCHER, "1")
+            .env_remove(NOTIFY_SOCKET)
             .args([
                 shared_translator::encode(&place),
                 nexus.to_string_lossy().into_owned(),
@@ -286,6 +290,7 @@ fn starting(name: &str, nexus: &str, stopped: bool) {
     let launcher = Command::new(&this)
         .process_group(0)
         .env(LAUNCHER, "1")
+        .env_remove(NOTIFY_SOCKET)
         .args([
             shared_translator::encode(&place),
             nexus.to_string_lossy().into_owned(),
@@ -347,8 +352,9 @@ fn bootstrapped() {
             ("nexus", bootstrap.place, bootstrap.admission)
         }
         Some("translator") => {
-            let bootstrap =
-                TranslatorBootstrap::read_standard_input().expect("Translator Bootstrap");
+            let (bootstrap, _) = TranslatorBootstrap::read_standard_input()
+                .expect("Translator Bootstrap")
+                .into_parts();
             assert_eq!(bootstrap.text_limits.node_limit.0, 64);
             assert_eq!(bootstrap.text_limits.depth_limit.0, 8);
             ("translator", bootstrap.place, bootstrap.admission)
