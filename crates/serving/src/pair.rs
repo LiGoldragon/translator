@@ -14,17 +14,19 @@
 //! listeners are bound and its Listening exchange has been acknowledged.
 
 use std::ffi::OsStr;
-use std::future::{Future, pending};
+use std::future::Future;
 use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::process::Stdio;
 
 use nexus_exchange::{Admission, AdmissionAccess, FrameDeadline, RetryDelay, UnixAdmission};
-use nexus_serving::{Bootstrap, BootstrapSending};
+use nexus_serving::{
+    Bootstrap, BootstrapSending, DepthLimit, NodeLimit, TextLimits, TranslatorBootstrap,
+};
 use nix::sys::prctl::set_pdeathsig;
-use nix::sys::signal::{Signal as ProcessSignal, kill};
-use nix::unistd::{Pid, getpid, getppid};
+use nix::sys::signal::Signal as ProcessSignal;
+use nix::unistd::{getpid, getppid};
 use shared_translator::placement::{
     Place, Preparable, runtime_path, state_path, validate_place_name,
 };
@@ -34,8 +36,8 @@ use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
 
 use crate::budget::ValidTextBudget;
 use crate::generated::{
-    Budgeting, DepthLimit, IntegerArguments, LaunchFailure, NexusExecutable, NodeLimit,
-    PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
+    Budgeting, IntegerArguments, LaunchFailure, NexusExecutable, PairStopped, Pairing,
+    TranslatorExecutable,
 };
 pub use crate::generated::{PairReading, PairRunning};
 use crate::readiness::{ManagerNotification, NOTIFY_SOCKET, PairReplies};
@@ -104,7 +106,7 @@ impl<A: Iterator<Item = String>> IntegerArguments for A {
 /// admission. The translator also starts with its text limits. The launch then
 /// waits: when either process ends, the other is stopped, and the launch ends
 /// in a failure naming the one that ended; when the launcher is told to end,
-/// by SIGTERM or SIGINT, both are stopped, and the launch ends in a clean
+/// by SIGTERM or SIGINT, both are killed and reaped, and the launch ends in a clean
 /// stop naming the signal, so a pair binary exits 0. It never returns
 /// otherwise.
 ///
@@ -139,7 +141,7 @@ impl Pairing {
             .enable_io()
             .enable_time()
             .build()?;
-        let told = Told::listen(&runtime)?;
+        let mut told = Told::listen(&runtime)?;
         let notification =
             ManagerNotification::configured(std::env::var_os(NOTIFY_SOCKET).as_deref());
         let admission = UnixAdmission::try_from(&self.admission)
@@ -169,10 +171,7 @@ impl Pairing {
         if let Err(error) = bootstrapped {
             nexus.stop(&runtime);
             translator.stop(&runtime);
-            return match runtime.block_on(told.awaited(&mut nexus, &mut translator, pending()))? {
-                Ending::Told(stopped) => Ok(stopped),
-                Ending::Nexus(_) | Ending::Translator(_) => Err(error),
-            };
+            return runtime.block_on(told.caught()).ok_or(error);
         }
 
         let replies = PairReplies {
@@ -314,20 +313,20 @@ impl Told {
 
 /// One process of the pair.
 trait Paired {
-    /// Asks the process to end, unless it has, and waits for it on the
-    /// launcher's runtime.
+    /// Kills and reaps this child without asking it to cooperate.
     fn stop(&mut self, runtime: &Runtime);
 }
 
 impl Paired for Child {
     fn stop(&mut self, runtime: &Runtime) {
-        if let Ok(Some(_)) = self.try_wait() {
-            return;
+        let pid = self.id();
+        if let Err(error) = runtime.block_on(self.kill()) {
+            eprintln!("{:?}", (StopDiagnostic::MemberStopFailed, pid, error));
         }
-        if let Some(pid) = self.id() {
-            let pid = Pid::from_raw(i32::try_from(pid).expect("child pid fits i32"));
-            let _ = kill(pid, ProcessSignal::SIGTERM);
-        }
-        let _ = runtime.block_on(self.wait());
     }
+}
+
+#[derive(Debug)]
+enum StopDiagnostic {
+    MemberStopFailed,
 }

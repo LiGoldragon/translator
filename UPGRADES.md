@@ -1,5 +1,17 @@
 # Upgrades
 
+## serving 0.15.9, client 0.10.6, contract 0.7.6 — terminal pair stop
+
+When the launcher is told to stop or a member ends, it kills and reaps the
+remaining children without depending on their handling of SIGTERM. A
+`TranslatorRunning::run` main does not change. A direct call to
+`TranslatorServing::serve` takes a concrete `TranslatorStartup`.
+The translator's bootstrap and text-limit types are now re-exported from
+Nexus serving 0.13.12; their wire representation is unchanged. Compile the
+Nexus's initial Matrix before startup; both of its sockets bind after the
+Matrix is restored. The client and contract move only to keep the shared
+Nexus pin uniform.
+
 ## serving 0.15.8, client 0.10.5, contract 0.7.5 — markless Bootstrap
 
 Build the pair against Nexus serving 0.13.9. The launcher sends the same

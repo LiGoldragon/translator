@@ -8,9 +8,10 @@ use translator_contract::Emittable;
 
 use crate::bootstrap::BootstrapReading;
 use crate::error::TranslatorError;
-use crate::generated::{EmissionAnswering, TranslatorBootstrap};
+use crate::generated::EmissionAnswering;
 pub use crate::generated::{Translating, TranslatorRunning};
 use crate::server::TranslatorServing;
+use nexus_serving::TranslatorBootstrap;
 
 /// The emission lane of a translator that names its emission: the emission
 /// is emitted, and its outcome is the answer.

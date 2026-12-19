@@ -2,7 +2,7 @@
 
 #[cfg(feature = "text")]
 use crate::generated::Budgeting;
-use crate::generated::TextLimits;
+use nexus_serving::TextLimits;
 
 /// A text budget as a translator reads within it: the most nodes a request's
 /// text may decode into, and the deepest it may nest, each positive and

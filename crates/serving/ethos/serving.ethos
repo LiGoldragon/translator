@@ -2,20 +2,15 @@ Library
 [ :shared_translator:[ Place ]            ; imports
   :nexus_exchange:[ Admission ]
   :nexus:[ Unobserved ]
-  :nexus_serving:[ Bootstrapped ]
+  :nexus_serving:[ Bootstrapped TextLimits ]
   :signal:[ Signalizable ]
-  :crate:bootstrap:[ TranslatorStartup ]
   :crate:translating:[ Translator ]
   :crate:calling:[ EmissionRestoring ]
   :crate:error:[ TranslatorError ]
   :translator_contract:[ Emittable ]
-  :std:convert:[ AsRef Infallible Into ]
+  :std:convert:[ AsRef Infallible ]
   :core:primitive:[ str ] ]
 [ Endpoint.[ Public Meta ]                             ; types
-  NodeLimit.Integer
-  DepthLimit.Integer
-  TextLimits.{ NodeLimit DepthLimit }
-  TranslatorBootstrap.{ Place Admission TextLimits }   ; TextLimits: the budget all text is read within
   NexusExecutable.String
   TranslatorExecutable.String
   Pairing.{ Place NexusExecutable TranslatorExecutable Admission TextLimits }
@@ -35,8 +30,6 @@ Library
                 [ from_arguments:{ [ ⟦String⟧ ] [ Result<Self LaunchFailure> ] } ] }  ;   executables, the admission, the text limits
   PairRunning.[ launch:{ [ Self ] [ Result<PairStopped LaunchFailure> ] } ]  ; the pair started, each given its bootstrap; ends stopped when told, otherwise in failure
   IntegerArguments.[ integer!{ [ AsRef<str> ] [ Result<Integer LaunchFailure> ] } ]  ; the next argument as an integer, the name naming it when missing
-  TranslatorServing.[ serve:{ [ Self Into<TranslatorStartup> ]  ; both sockets of the bootstrap's place served; ends only
-                              [ Result<Infallible TranslatorError> ] } ]  ;   when the ordinary listener fails
   Translating.{ [ Translator ]                        ; the Nexus's own Signals and its emission
                 [ PublicInput PublicOutput
                   MetaInput MetaOutput

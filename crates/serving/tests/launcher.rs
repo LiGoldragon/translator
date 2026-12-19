@@ -8,10 +8,9 @@
 //! in its environment it launches a pair from its arguments, as a
 //! translator's pair binary does; run without it, it runs each case against
 //! a launcher of itself. Each child reads its typed bootstrap, reports its
-//! process identifier, and waits for a signal; where the launcher is stopped
-//! as it starts, its translator is this binary itself, run with no argument
-//! as a pair's children are, which waits for its end with no shell's start
-//! before it, since a shell that is starting can catch SIGTERM and go on.
+//! process identifier, and waits for a signal. Role-named executable
+//! symlinks also exercise a member that ends before reading and one that
+//! stops the whole process group before reading.
 
 use std::io::{BufRead, BufReader, Read};
 use std::os::fd::AsFd;
@@ -20,23 +19,24 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::time::Duration;
 
-use nexus_serving::{Bootstrap, Bootstrapped};
+use nexus_exchange::ValueRestoring;
+use nexus_serving::Bootstrap;
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
-use nix::sys::signal::{Signal as ProcessSignal, kill, killpg};
-use nix::unistd::Pid;
+use nix::sys::signal::{SigSet, Signal as ProcessSignal, kill, killpg};
+use nix::unistd::{Pid, getpgrp};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
-use translator_serving::{
-    BootstrapReading, NOTIFY_SOCKET, PairReading, PairRunning, Pairing, TranslatorBootstrap,
-};
+use signal::{FrameCapacity, FrameReading};
+use translator_serving::{NOTIFY_SOCKET, PairReading, PairRunning, Pairing, TranslatorBootstrap};
 
 const LAUNCHER: &str = "TRANSLATOR_PAIR_LAUNCHER";
+const BLOCK_TRANSLATOR_TERMINATE: &str = "TEST_PAIR_BLOCK_TRANSLATOR_TERMINATE";
+const WAIT: Duration = Duration::from_secs(5);
 
 fn main() -> ExitCode {
     if std::env::var_os(LAUNCHER).is_some() {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
         if arguments.is_empty() {
-            bootstrapped();
-            waiting()
+            return run_member();
         }
         return match Pairing::from_arguments(arguments).and_then(Pairing::launch) {
             Ok(_stopped) => ExitCode::SUCCESS,
@@ -60,6 +60,10 @@ fn main() -> ExitCode {
             Case::ToldTogether(ProcessSignal::SIGTERM),
         ),
         (
+            "a_launcher_stopped_by_sigterm_reaps_a_translator_blocking_sigterm",
+            Case::ToldWithBlockedTerminate,
+        ),
+        (
             "a_nexus_that_ends_ends_its_translator",
             Case::Ended(Member::Nexus),
         ),
@@ -71,19 +75,17 @@ fn main() -> ExitCode {
         case.run(name);
         println!("test {name} ... ok");
     }
-    for (name, nexus, stopped) in [
+    for (name, action) in [
         (
             "a_launcher_stopped_with_its_whole_group_as_it_starts_stops_cleanly",
-            "kill -TERM 0",
-            true,
+            BeforeBootstrap::StopGroup,
         ),
         (
             "a_nexus_that_ends_before_its_bootstrap_fails_the_launch",
-            "exit 0",
-            false,
+            BeforeBootstrap::Exit,
         ),
     ] {
-        starting(name, nexus, stopped);
+        starting(name, action);
         println!("test {name} ... ok");
     }
     killed_launcher();
@@ -105,6 +107,7 @@ enum Case {
     /// The launcher's whole process group, its children with it, is sent
     /// this signal.
     ToldTogether(ProcessSignal),
+    ToldWithBlockedTerminate,
     /// This child is killed.
     Ended(Member),
 }
@@ -119,10 +122,14 @@ struct Launched {
 impl Case {
     fn run(self, name: &str) {
         let directory = fixture(name);
-        let mut launched = Launched::start(&directory);
+        let mut launched = Launched::start(&directory, self);
         match self {
             Case::Told(signal) => {
                 kill(launcher_pid(&launched.launcher), signal).expect("the launcher is signalled");
+            }
+            Case::ToldWithBlockedTerminate => {
+                kill(launcher_pid(&launched.launcher), ProcessSignal::SIGTERM)
+                    .expect("the launcher is signalled");
             }
             Case::ToldTogether(signal) => {
                 killpg(launcher_pid(&launched.launcher), signal).expect("the group is signalled");
@@ -131,7 +138,7 @@ impl Case {
                 kill(launched.member(member), ProcessSignal::SIGKILL).expect("the child is killed");
             }
         }
-        let status = launched.launcher.wait().expect("the launcher ends");
+        let status = wait_for_exit(&mut launched.launcher);
         let mut reported = String::new();
         launched
             .launcher
@@ -141,7 +148,7 @@ impl Case {
             .read_to_string(&mut reported)
             .expect("launcher stderr read");
         match self {
-            Case::Told(_) | Case::ToldTogether(_) => {
+            Case::Told(_) | Case::ToldTogether(_) | Case::ToldWithBlockedTerminate => {
                 assert!(
                     status.success(),
                     "{name}: the stop is clean: {status} {reported}"
@@ -181,7 +188,7 @@ impl Case {
 impl Launched {
     /// Starts a launcher of this binary with a pair of its bootstrap readers, and
     /// reads each child's process identifier as it prints it.
-    fn start(directory: &Path) -> Self {
+    fn start(directory: &Path, case: Case) -> Self {
         let place = Place {
             place_name: PlaceName("counter".into()),
             runtime: Runtime(directory.join("runtime").to_string_lossy().into_owned()),
@@ -189,10 +196,17 @@ impl Launched {
         };
         let nexus = child(directory, "nexus");
         let translator = child(directory, "translator");
-        let mut launcher = Command::new(std::env::current_exe().expect("this binary"))
+        let mut command = Command::new(std::env::current_exe().expect("this binary"));
+        command
             .process_group(0)
             .env(LAUNCHER, "1")
-            .env_remove(NOTIFY_SOCKET)
+            .env_remove(NOTIFY_SOCKET);
+        if matches!(case, Case::ToldWithBlockedTerminate) {
+            command.env(BLOCK_TRANSLATOR_TERMINATE, "1");
+        } else {
+            command.env_remove(BLOCK_TRANSLATOR_TERMINATE);
+        }
+        let mut launcher = command
             .args([
                 shared_translator::encode(&place),
                 nexus.to_string_lossy().into_owned(),
@@ -242,7 +256,7 @@ fn killed_launcher() {
     use rustix::process::{PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 
     let directory = fixture("killed");
-    let mut launched = Launched::start(&directory);
+    let mut launched = Launched::start(&directory, Case::Ended(Member::Nexus));
     let children = [launched.nexus, launched.translator].map(|pid| {
         pidfd_open(
             rustix::process::Pid::from_raw(pid.as_raw()).expect("child PID"),
@@ -255,7 +269,7 @@ fn killed_launcher() {
     launched.launcher.kill().expect("kill only the launcher");
     let status = launched.launcher.wait().expect("launcher ended");
     assert_eq!(status.signal(), Some(ProcessSignal::SIGKILL as i32));
-    let timeout = PollTimeout::try_from(Duration::from_secs(5)).expect("poll timeout");
+    let timeout = PollTimeout::try_from(WAIT).expect("poll timeout");
     let exited = children
         .iter()
         .map(|child| {
@@ -274,20 +288,32 @@ fn killed_launcher() {
     assert_eq!(exited, [true, true], "the kernel ends both children");
 }
 
-/// A launcher whose Nexus runs `nexus` as it starts, before its bootstrap is
-/// read, and whose translator is this binary waiting: the launch is a clean
-/// stop when `stopped`, and a failure otherwise; either way no process of its
-/// group is left.
-fn starting(name: &str, nexus: &str, stopped: bool) {
+#[derive(Clone, Copy)]
+enum BeforeBootstrap {
+    StopGroup,
+    Exit,
+}
+
+impl BeforeBootstrap {
+    fn executable(self) -> &'static str {
+        match self {
+            Self::StopGroup => "stop-before-bootstrap",
+            Self::Exit => "exit-before-bootstrap",
+        }
+    }
+}
+
+/// Stop or end the Nexus before it reads the bootstrap.
+fn starting(name: &str, action: BeforeBootstrap) {
     let directory = fixture(name);
     let place = Place {
         place_name: PlaceName("counter".into()),
         runtime: Runtime(directory.join("runtime").to_string_lossy().into_owned()),
         state: State(directory.join("state").to_string_lossy().into_owned()),
     };
-    let nexus = written(&directory, "nexus", &format!("#!/bin/sh\n{nexus}\n"));
+    let nexus = child(&directory, action.executable());
     let this = std::env::current_exe().expect("this binary");
-    let launcher = Command::new(&this)
+    let mut launcher = Command::new(&this)
         .process_group(0)
         .env(LAUNCHER, "1")
         .env_remove(NOTIFY_SOCKET)
@@ -305,11 +331,12 @@ fn starting(name: &str, nexus: &str, stopped: bool) {
         .spawn()
         .expect("the launcher starts");
     let group = launcher_pid(&launcher);
+    wait_for_exit(&mut launcher);
     let ended = launcher.wait_with_output().expect("the launcher ends");
     let reported = String::from_utf8_lossy(&ended.stderr);
     assert_eq!(
         ended.status.success(),
-        stopped,
+        matches!(action, BeforeBootstrap::StopGroup),
         "{name}: {} {reported}",
         ended.status
     );
@@ -320,8 +347,22 @@ fn starting(name: &str, nexus: &str, stopped: bool) {
     let _ = std::fs::remove_dir_all(&directory);
 }
 
-/// A child of a pair this binary launched: it waits until a signal's default
-/// action ends it.
+fn wait_for_exit(launcher: &mut Child) -> std::process::ExitStatus {
+    use rustix::process::{Pid, PidfdFlags, pidfd_open};
+
+    let pid = Pid::from_raw(i32::try_from(launcher.id()).unwrap()).unwrap();
+    let exit = pidfd_open(pid, PidfdFlags::empty()).unwrap();
+    let mut event = [PollFd::new(exit.as_fd(), PollFlags::POLLIN)];
+    let ready = poll(&mut event, PollTimeout::try_from(WAIT).unwrap()).unwrap();
+    if ready == 0 {
+        let _ = launcher.kill();
+        let _ = launcher.wait();
+        panic!("launcher did not stop and reap both members");
+    }
+    assert!(event[0].revents().unwrap().contains(PollFlags::POLLIN));
+    launcher.wait().unwrap()
+}
+
 fn waiting() -> ! {
     loop {
         std::thread::park();
@@ -340,49 +381,53 @@ fn child(directory: &Path, member: &str) -> PathBuf {
     path
 }
 
-fn bootstrapped() {
+fn run_member() -> ExitCode {
     let executable = std::env::args_os().next().expect("executable");
-    let (member, place, admission) = match Path::new(&executable)
+    let role = Path::new(&executable)
         .file_name()
-        .and_then(|name| name.to_str())
-    {
-        Some("nexus") => {
-            let startup =
-                Bootstrapped::<Bootstrap>::read(std::io::stdin().lock()).expect("Nexus Bootstrap");
-            let bootstrap = startup.value();
-            (
-                "nexus",
-                bootstrap.place.clone(),
-                bootstrap.admission.clone(),
-            )
-        }
-        Some("translator") => {
-            let startup = TranslatorBootstrap::read_standard_input().expect("Translator Bootstrap");
-            let bootstrap = startup.value();
-            assert_eq!(bootstrap.text_limits.node_limit.0, 64);
-            assert_eq!(bootstrap.text_limits.depth_limit.0, 8);
-            (
-                "translator",
-                bootstrap.place.clone(),
-                bootstrap.admission.clone(),
-            )
-        }
-        _ => return,
+        .and_then(|name| name.to_str());
+    if role == Some(BeforeBootstrap::Exit.executable()) {
+        return ExitCode::SUCCESS;
+    }
+    if role == Some(BeforeBootstrap::StopGroup.executable()) {
+        killpg(getpgrp(), ProcessSignal::SIGTERM).expect("stop the group's launcher");
+        waiting();
+    }
+    let Some(member @ ("nexus" | "translator")) = role else {
+        waiting();
+    };
+    if member == "translator" && std::env::var_os(BLOCK_TRANSLATOR_TERMINATE).is_some() {
+        let mut signals = SigSet::empty();
+        signals.add(ProcessSignal::SIGTERM);
+        signals
+            .thread_block()
+            .expect("block SIGTERM before reporting");
+    }
+    // These lifecycle probes check the launcher sent the right bytes. They
+    // deliberately do not start either server or take on its reply duty.
+    let frame = std::io::stdin()
+        .lock()
+        .read_frame(FrameCapacity::default())
+        .expect("bootstrap frame");
+    nix::unistd::close(0).unwrap();
+    let (place, admission) = if member == "nexus" {
+        let Bootstrap { place, admission } = frame.restored().expect("Nexus Bootstrap");
+        (place, admission)
+    } else {
+        let TranslatorBootstrap {
+            place,
+            admission,
+            text_limits,
+        } = frame.restored().expect("Translator Bootstrap");
+        assert_eq!(text_limits.node_limit.0, 64);
+        assert_eq!(text_limits.depth_limit.0, 8);
+        (place, admission)
     };
     assert_eq!(place.place_name.0, "counter");
     assert_eq!(admission.frame_deadline.0, 1000);
     assert_eq!(admission.retry_delay.0, 5);
     println!("{member} {}", std::process::id());
-}
-
-/// A child of the pair: a script of `text`.
-fn written(directory: &Path, member: &str, text: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-    let path = directory.join(member);
-    std::fs::write(&path, text).expect("the script is written");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-        .expect("the script is executable");
-    path
+    waiting()
 }
 
 fn fixture(name: &str) -> PathBuf {

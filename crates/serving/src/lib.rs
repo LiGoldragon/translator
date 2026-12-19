@@ -75,10 +75,12 @@ pub use calling::{EmissionRestoring, NexusCalling};
 pub use connection::{Connection, ConnectionServing};
 pub use error::TranslatorError;
 pub use generated::{
-    Budgeting, DepthLimit, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable, NodeLimit,
-    PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
+    Budgeting, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable, PairStopped, Pairing,
+    TranslatorExecutable,
 };
-pub use nexus_serving::{Bootstrap, Rejection};
+pub use nexus_serving::{
+    Bootstrap, DepthLimit, NodeLimit, Rejection, TextLimits, TranslatorBootstrap,
+};
 #[cfg(feature = "text")]
 pub use pair::{PairReading, PairRunning};
 #[cfg(feature = "text")]

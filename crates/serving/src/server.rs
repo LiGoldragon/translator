@@ -21,8 +21,15 @@ use crate::calling::NexusCalling;
 use crate::connection::{Connection, ConnectionServing};
 use crate::error::TranslatorError;
 use crate::generated::Endpoint;
-pub use crate::generated::TranslatorServing;
 use crate::translating::Translator;
+
+/// Serves both sockets in a decoded startup's place until accepting fails.
+///
+/// Ethos treats an imported capability input as a trait bound. The startup
+/// is a concrete duty-bearing value, not an extension point.
+pub trait TranslatorServing: Sized {
+    fn serve(translator: Self, startup: TranslatorStartup) -> Result<Infallible, TranslatorError>;
+}
 
 /// Both translator sockets of the place the bootstrap names are bound, the
 /// meta socket served on a thread of its own and the ordinary socket on this
@@ -34,11 +41,7 @@ where
     for<'a> Connection<'a, T>: ConnectionServing,
     MetaQuery<T::MetaInput, T::MetaOutput>: NexusCalling<MetaResponse<T::MetaOutput>>,
 {
-    fn serve<Startup: Into<TranslatorStartup>>(
-        translator: Self,
-        startup: Startup,
-    ) -> Result<Infallible, TranslatorError> {
-        let startup = startup.into();
+    fn serve(translator: Self, startup: TranslatorStartup) -> Result<Infallible, TranslatorError> {
         let bootstrap = startup.value();
         let admission = UnixAdmission::try_from(&bootstrap.admission)
             .map_err(|message| TranslatorError::Signal(message.into()))?;

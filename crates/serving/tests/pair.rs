@@ -4,8 +4,6 @@
 //! configuration change made through the meta lane reaches it. The
 //! configuration is the Nexus's alone; the translator keeps none.
 
-#![cfg(feature = "text")]
-
 #[path = "pair/readiness.rs"]
 mod readiness;
 
@@ -22,12 +20,12 @@ use futures_channel::mpsc::{UnboundedSender, unbounded};
 use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
 use nexus_exchange::{
-    Admission, ComponentName, ComponentTitle, FrameDeadline, Named, RetryDelay, UnixAdmission,
-    ValueRestoring,
+    Admission, ComponentName, ComponentTitle, FrameDeadline, MatrixKeeper, MatrixPlacing, Named,
+    RetryDelay, UnixAdmission, ValueRestoring,
 };
 use nexus_serving::{
     Bootstrap, BootstrapReply, BootstrapSending, Bootstrapped, EmissionLane, Emitting, Listening,
-    MetaAnswering, MetaConnection, MetaServing, Reply, SocketPaths,
+    ListeningNexus, MetaAnswering, MetaConnection, MetaServing, Reply, SocketPaths,
 };
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use signal::{Contracted, FrameCapacity, FrameReading, Greeting};
@@ -38,6 +36,26 @@ use translator_serving::{
 };
 
 const LIMIT: usize = 4096;
+
+macro_rules! scenarios {
+    ($($case:ident),+ $(,)?) => {
+        $(
+            $case();
+            println!("test {} ... ok", stringify!($case));
+        )+
+    };
+}
+use scenarios;
+
+fn main() {
+    readiness::dispatch();
+    scenarios![
+        a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscription,
+        a_translator_started_before_its_nexus_observes_the_startup_emission,
+        moving_the_translator_bootstrap_keeps_its_wire_representation,
+    ];
+    readiness::scenarios();
+}
 
 /// Derives every text and wire value of the pair's meta contract bears.
 macro_rules! text_value {
@@ -90,6 +108,12 @@ text_value! {
     }
 }
 
+impl Contracted for Configuration {
+    const CONTRACT_DIGEST: signal::ContractDigest =
+        signal::Handshake::of_source("Library [] [ Configuration.{ Option<Integer> Readiness } ]")
+            .contract_digest;
+}
+
 impl Contracted for MetaQuery {
     const CONTRACT_DIGEST: signal::ContractDigest =
         signal::Handshake::of_source("Signal [] [ Configure.Integer Subscribe ] [] []")
@@ -123,10 +147,18 @@ impl Named for Paired {
 type Frames = Pin<Box<dyn futures_util::Stream<Item = signal::Frame<Configuration, i64>> + Send>>;
 
 /// The Nexus's meta side: its setting, and every subscription following it.
-#[derive(Default)]
 struct PairedNexus {
     setting: Mutex<Option<i64>>,
     following: Mutex<Vec<UnboundedSender<signal::Frame<Configuration, i64>>>>,
+}
+
+impl From<Configuration> for PairedNexus {
+    fn from(matrix: Configuration) -> Self {
+        Self {
+            setting: Mutex::new(matrix.setting),
+            following: Mutex::new(Vec::new()),
+        }
+    }
 }
 
 impl PairedNexus {
@@ -221,6 +253,30 @@ fn bootstrap_admission() -> Admission {
     }
 }
 
+fn compile_matrix(place: &Place) {
+    std::fs::create_dir_all(&place.state.0).unwrap();
+    MatrixKeeper::from(place.matrix_path(Paired::name()))
+        .write(&PairedNexus::configuration(None))
+        .unwrap();
+}
+
+fn start_nexus(place: &Place) -> ListeningNexus<Paired, Configuration> {
+    compile_matrix(place);
+    let (mut launcher, input) = UnixStream::pair().unwrap();
+    launcher
+        .send_bootstrap(&Bootstrap {
+            place: place.clone(),
+            admission: bootstrap_admission(),
+        })
+        .unwrap();
+    Bootstrapped::<Bootstrap>::read(input)
+        .unwrap()
+        .read_matrix::<Paired, Configuration>()
+        .unwrap()
+        .bind_listeners()
+        .unwrap()
+}
+
 fn fixture(name: &str) -> PathBuf {
     let directory =
         std::env::temp_dir().join(format!("translator-pair-{name}-{}", std::process::id()));
@@ -290,7 +346,6 @@ fn ended(client: &mut UnixStream) {
     assert_eq!(frame.kind, Kind::Ended, "{frame:?}");
 }
 
-#[test]
 fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscription() {
     let directory = fixture("subscription");
     let place = Place {
@@ -302,32 +357,21 @@ fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscr
         .enable_all()
         .build()
         .expect("runtime");
-    let (mut launcher, input) = UnixStream::pair().unwrap();
-    launcher
-        .send_bootstrap(&Bootstrap {
-            place: place.clone(),
-            admission: bootstrap_admission(),
-        })
-        .unwrap();
-    let listeners = Arc::new(
-        Bootstrapped::<Bootstrap>::read(input)
-            .unwrap()
-            .bind_listeners::<Paired>()
-            .unwrap(),
-    );
-    listeners.publish_public(listeners.stage_public().unwrap());
-    let nexus = Arc::new(PairedNexus::default());
+    let bound = start_nexus(&place);
+    let listeners = Arc::new(bound.listeners);
+    let nexus = Arc::new(PairedNexus::from(bound.matrix));
     let emission_lane = Arc::new(EmissionLane::new(
         SocketPaths::<Paired>::from(&place).translator,
         admission(),
         |_| {},
     ));
-    {
+    let accepting = {
         let listeners = Arc::clone(&listeners);
         let nexus = Arc::clone(&nexus);
         let runtime = runtime.handle().clone();
         std::thread::spawn(move || {
-            while let Ok(stream) = listeners.accept_meta() {
+            for _ in 0..3 {
+                let stream = listeners.accept_meta().unwrap();
                 runtime.spawn(MetaConnection::<PairedNexus>::serve(
                     stream,
                     Arc::clone(&nexus),
@@ -335,8 +379,8 @@ fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscr
                     Arc::clone(&emission_lane),
                 ));
             }
-        });
-    }
+        })
+    };
     let side = TranslatorSide {
         translator: PairedTranslator,
         place,
@@ -375,7 +419,9 @@ fn a_configuration_change_made_through_the_meta_lane_reaches_an_open_meta_subscr
         ended(&mut subscriber);
         ended(&mut reader);
     });
-    let _ = std::fs::remove_dir_all(directory);
+    accepting.join().unwrap();
+    drop(listeners);
+    std::fs::remove_dir_all(directory).unwrap();
 }
 
 struct TranslatorChild(Child);
@@ -387,10 +433,7 @@ impl Drop for TranslatorChild {
     }
 }
 
-#[test]
 fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
-    use std::time::Instant;
-
     let directory = fixture("readiness");
     let place = Place {
         place_name: PlaceName("paired".into()),
@@ -398,8 +441,9 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
         state: State(directory.to_string_lossy().into_owned()),
     };
     let paths = SocketPaths::<Paired>::from(&place);
+    let watch = readiness::watch_runtime(paths.meta_translator.parent().unwrap());
     let (mut launcher, input) = UnixStream::pair().unwrap();
-    let mut translator = TranslatorChild(
+    let translator = TranslatorChild(
         readiness::translator_command()
             .stdin(Stdio::from(OwnedFd::from(input)))
             .spawn()
@@ -407,7 +451,7 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
     );
     launcher
         .send_bootstrap(&TranslatorBootstrap {
-            place,
+            place: place.clone(),
             admission: bootstrap_admission(),
             text_limits: TextLimits {
                 node_limit: NodeLimit(64),
@@ -415,12 +459,8 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
             },
         })
         .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !paths.meta_translator.exists() {
-        assert!(translator.0.try_wait().expect("child status").is_none());
-        assert!(Instant::now() < deadline, "translator binds first");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    readiness::await_socket(&watch, &paths.meta_translator);
+    assert!(!paths.meta.exists(), "translator binds first");
 
     let (starting, started) = mpsc::channel();
     let emissions = Arc::new(EmissionLane::new(
@@ -436,33 +476,27 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
         emissions.emit::<_, Ping>(&Ping::Ping),
         Err(Unobserved::Unsubmitted)
     );
-    let listener = std::os::unix::net::UnixListener::bind(&paths.meta).expect("Nexus starts");
-    listener.set_nonblocking(true).expect("nonblocking");
+    let bound = start_nexus(&place);
+    let (accepting, accepted) = mpsc::channel();
+    let listeners = std::thread::spawn(move || {
+        accepting.send(bound.listeners.accept_meta()).unwrap();
+        bound.listeners
+    });
+    let accepted = accepted
+        .recv_timeout(Duration::from_secs(5))
+        .expect("Listening in time")
+        .expect("meta connection");
+    let listeners = listeners.join().unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("runtime");
-    let served = {
-        let _runtime = runtime.enter();
-        let listener = tokio::net::UnixListener::from_std(listener).expect("Tokio listener");
-        let lane = Arc::clone(&emissions);
-        runtime.spawn(async move {
-            let stream = tokio::time::timeout(Duration::from_secs(5), listener.accept())
-                .await
-                .expect("Listening in time")
-                .expect("accept")
-                .0
-                .into_std()
-                .expect("stream");
-            MetaConnection::<PairedNexus>::serve(
-                stream,
-                Arc::new(PairedNexus::default()),
-                admission(),
-                lane,
-            )
-            .await;
-        })
-    };
+    let served = runtime.spawn(MetaConnection::<PairedNexus>::serve(
+        accepted,
+        Arc::new(PairedNexus::from(bound.matrix)),
+        admission(),
+        Arc::clone(&emissions),
+    ));
     // Drive the single-threaded reactor while awaiting the blocking startup emission.
     let outcome = runtime.block_on(async {
         tokio::task::spawn_blocking(move || {
@@ -491,5 +525,48 @@ fn a_translator_started_before_its_nexus_observes_the_startup_emission() {
         emissions.emit::<_, Ping>(&Ping::Ping),
         Err(Unobserved::Unsubmitted)
     );
+    drop(listeners);
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
+}
+
+fn moving_the_translator_bootstrap_keeps_its_wire_representation() {
+    use signal::{ByteViewable, Signalizable};
+
+    #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+    struct PreviousBootstrap {
+        place: Place,
+        admission: Admission,
+        text_limits: PreviousTextLimits,
+    }
+
+    #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+    struct PreviousTextLimits {
+        node_limit: i64,
+        depth_limit: i64,
+    }
+
+    let shared = TranslatorBootstrap {
+        place: Place {
+            place_name: PlaceName("paired".into()),
+            runtime: Runtime("/runtime".into()),
+            state: State("/state".into()),
+        },
+        admission: bootstrap_admission(),
+        text_limits: TextLimits {
+            node_limit: NodeLimit(64),
+            depth_limit: DepthLimit(8),
+        },
+    };
+    let previous = PreviousBootstrap {
+        place: shared.place.clone(),
+        admission: shared.admission.clone(),
+        text_limits: PreviousTextLimits {
+            node_limit: shared.text_limits.node_limit.0,
+            depth_limit: shared.text_limits.depth_limit.0,
+        },
+    };
+    assert_eq!(
+        shared.signalize().unwrap().bytes(),
+        previous.signalize().unwrap().bytes()
+    );
 }
