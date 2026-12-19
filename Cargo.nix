@@ -1083,14 +1083,14 @@ rec {
       };
       "signal" = rec {
         crateName = "signal";
-        version = "18.1.1";
+        version = "18.1.3";
         edition = "2024";
         links = "signal";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/signal";
-          rev = "646e2a6d72518fd2e7e0cff709086c8a40cbf55e";
-          sha256 = "1ssyz0vzc9l67nss95nbqkxv8lwjgb6argqbgmlrx2lj6nz9lvjf";
+          rev = "c495fc62b42450b0718ae24d8989c92a71c103f5";
+          sha256 = "0a70yj6w4rrk6szrjdis4h8vhjbrhz059azs6dcxwbs672q0a5wi";
         };
         dependencies = [
           {
@@ -1305,7 +1305,7 @@ rec {
       };
       "translator" = rec {
         crateName = "translator";
-        version = "0.14.3";
+        version = "0.14.4";
         edition = "2021";
         crateBin = [
           {

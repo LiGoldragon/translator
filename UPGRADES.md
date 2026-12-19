@@ -1,5 +1,10 @@
 # Upgrades
 
+## 0.14.4 — Signal files must end at their frame
+
+The root takes Signal 18.1.3 so Nexus and its translator share a single
+Signal pin; no Translator interface or file format changes.
+
 ## translator 0.14.3 — the admission loses its frame capacity
 
 `unix::Admission` is two times: the frame deadline and the retry delay. Every
