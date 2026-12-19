@@ -145,12 +145,6 @@ pub trait BootstrapReading: Sized {
         Self: Sized;
 }
 #[rustfmt::skip]
-pub trait FreshInstance: Sized {
-    fn fresh() -> core::result::Result<Self, crate::error::TranslatorError>
-    where
-        Self: Sized;
-}
-#[rustfmt::skip]
 pub trait Budgeting {
     type Budget;
     fn budget(&self) -> Self::Budget;

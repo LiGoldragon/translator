@@ -1,5 +1,19 @@
 # Upgrades
 
+## Translator workspace: 0.14.5, client 0.10.1, contract 0.7.1, serving 0.15.3
+
+- The client, contract and serving crates return to the workspace and the Nix
+  gate. The published Translator dependency is patched to the workspace root.
+- The launcher gives the Nexus `Bootstrap.{ Place Admission }`; the
+  translator additionally receives its text limits. Remove frame capacity from
+  the pair arguments: Signal bounds frames, and admission is deadline and retry
+  delay. The pair names neither an instance nor peer credentials. The kernel
+  ends both children if the launcher is killed, including by SIGKILL.
+- The translator announces Listening on an ordinary meta exchange and holds it
+  open. A Nexus's meta Signal must import Listening and Acknowledged and its
+  meta input and output must implement the corresponding Nexus traits. The pair
+  and its meta CLI must be upgraded together; the meta greeting changes.
+
 ## 0.14.4 — Signal files must end at their frame
 
 The root takes Signal 18.1.3 so Nexus and its translator share a single

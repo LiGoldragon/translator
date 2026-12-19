@@ -3,13 +3,20 @@
 
 use std::borrow::Borrow;
 use std::convert::Infallible;
+use std::io::ErrorKind;
+use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::sync::Arc;
 
-use nexus_exchange::{Named, RetryingAccept, ValidAdmission};
+use nexus::{Acknowledging, Listening as ListeningInput, ListeningQuery};
+use nexus_exchange::{AdmissionAccess, Named, RetryingAccept, UnixAdmission};
+use nexus_querying::{Patience, Querying};
 use nexus_serving::{OwnedListener, SocketBinding, SocketPaths};
 use shared_translator::placement::Place;
+use signal::{Delivery, FrameCapacity};
 
 use crate::budget::ValidTextBudget;
+use crate::calling::NexusCalling;
 use crate::connection::{Connection, ConnectionServing};
 use crate::error::TranslatorError;
 use crate::generated::EmissionAnswering;
@@ -24,13 +31,15 @@ use crate::translating::{MetaTranslating, PublicTranslating, Translator};
 impl<T> TranslatorServing for T
 where
     T: PublicTranslating + MetaTranslating + EmissionAnswering,
+    T::MetaCall: ListeningQuery,
+    T::MetaResponse: Acknowledging,
 {
     fn serve<Bootstrap: Borrow<TranslatorBootstrap>>(
         translator: Self,
         bootstrap: Bootstrap,
     ) -> Result<Infallible, TranslatorError> {
         let bootstrap = bootstrap.borrow();
-        let admission = ValidAdmission::try_from(&bootstrap.admission)
+        let admission = UnixAdmission::try_from(&bootstrap.admission)
             .map_err(|message| TranslatorError::Signal(message.into()))?;
         let budget = ValidTextBudget::try_from(&bootstrap.text_limits)
             .map_err(|_| TranslatorError::Signal("invalid bootstrap text budget".into()))?;
@@ -50,7 +59,59 @@ where
             eprintln!("{title} translator meta listener failed permanently: {error}");
             std::process::exit(1);
         });
+        std::thread::spawn(move || {
+            let Err(error) = announce::<T::MetaCall, T::MetaResponse>(&paths.meta, admission);
+            let title = T::Component::title().0;
+            eprintln!("{title} translator readiness exchange failed: {error}");
+            std::process::exit(1);
+        });
         listening.accept(&public, Endpoint::Public)
+    }
+}
+
+/// Keep the readiness exchange open while the Nexus serves it. The
+/// translator can bind first; a pathname not yet listening is retried with
+/// the bootstrap retry delay. EOF makes the next connection a new Listening.
+fn announce<Query, Response>(
+    socket: &Path,
+    admission: UnixAdmission,
+) -> Result<Infallible, TranslatorError>
+where
+    Query: ListeningQuery + NexusCalling<Response>,
+    Response: Acknowledging,
+{
+    loop {
+        let stream = match UnixStream::connect(socket) {
+            Ok(stream) => stream,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::NotFound | ErrorKind::ConnectionRefused
+                ) =>
+            {
+                std::thread::sleep(admission.retry_delay());
+                continue;
+            }
+            Err(error) => return Err(TranslatorError::Io(error)),
+        };
+        let mut exchange = Query::listening(ListeningInput {}).opened(
+            stream,
+            Patience::Progress(admission.deadline()),
+            FrameCapacity::default(),
+        )?;
+        if !matches!(
+            exchange.delivery()?,
+            Some(Delivery::Answer(answer)) if answer.is_acknowledged()
+        ) {
+            return Err(TranslatorError::Signal(
+                "Listening was not acknowledged".into(),
+            ));
+        }
+        if exchange.delivery()?.is_some() {
+            return Err(TranslatorError::Signal(
+                "a frame followed Acknowledged".into(),
+            ));
+        }
     }
 }
 
@@ -58,7 +119,7 @@ where
 struct Listening<T> {
     translator: Arc<T>,
     place: Arc<Place>,
-    admission: ValidAdmission,
+    admission: UnixAdmission,
     budget: ValidTextBudget,
 }
 
@@ -87,7 +148,7 @@ where
         loop {
             let (mut stream, _) = listener
                 .listener()
-                .accept_with_retry(self.admission.retry_delay)
+                .accept_with_retry(self.admission.retry_delay())
                 .map_err(TranslatorError::Io)?;
             let listening = self.clone();
             let endpoint = endpoint.clone();

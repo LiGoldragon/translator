@@ -10,8 +10,8 @@
 //! translator inside the emission that needs it.
 //!
 //! Text, ordinary and meta alike, is read within the bootstrap's text budget
-//! into the Nexus's query, carried whole to the Nexus's socket with its
-//! Caller, and every answer of its exchange written back as text, until the
+//! into the Nexus's query, carried whole to the Nexus's socket, and every
+//! answer of its exchange written back as text, until the
 //! Nexus ends the exchange; the translator then writes `Ended`, or `Failed`
 //! with what ended it. Every exchange ends, a one-answer exchange after its
 //! answer as a subscription after its last frame, so the translator needs no
@@ -19,13 +19,14 @@
 //! translator in the world, or, refused before the call, with the Signal of
 //! its `Rejection`. The pair launcher prepares the place, starts the Nexus
 //! and its translator and hands each a bootstrap frame: the Nexus its
-//! [`NexusBootstrap`], naming the translator, with a fresh [`InstanceId`],
+//! [`Bootstrap`], with the place and admission,
 //! and the translator its [`TranslatorBootstrap`], with the text limits its
 //! budget is, which the launcher takes from its configuration. It then waits
 //! on events, tokio's signal streams for SIGTERM and SIGINT and tokio's wait
 //! on each child, and ends both children when it is told to end or when either
 //! ends. Told to end, it stops cleanly, and its binary exits 0; a child that
-//! ends first is a failure.
+//! ends first is a failure. The kernel ends both children even if the
+//! launcher itself is killed.
 //!
 //! The lanes, the traits and the pair launcher read and write text, so they
 //! are compiled in only under the `text` feature, which a translator turns on.
@@ -47,7 +48,7 @@ other three for it, and its `main` is one call ([`TranslatorRunning`])."
 //! into `src/generated/serving.rs` by ethos-zero; the flake's check refuses a
 //! committed generation that differs from what the source generates.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 #[cfg(feature = "text")]
 mod adapter;
@@ -60,7 +61,6 @@ mod error;
 #[rustfmt::skip]
 #[path = "generated/serving.rs"]
 mod generated;
-mod instance;
 #[cfg(feature = "text")]
 mod pair;
 #[cfg(feature = "text")]
@@ -79,8 +79,7 @@ pub use generated::{
     Budgeting, DepthLimit, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable, NodeLimit,
     PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
-pub use instance::FreshInstance;
-pub use nexus_serving::{InstanceId, NexusBootstrap, Rejection};
+pub use nexus_serving::{Bootstrap, Rejection};
 #[cfg(feature = "text")]
 pub use pair::{PairReading, PairRunning};
 #[cfg(feature = "text")]

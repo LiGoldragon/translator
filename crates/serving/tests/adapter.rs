@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
-use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
+use nexus_exchange::{ComponentName, ComponentTitle, Named, UnixAdmission};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, ProcessId};
 use signal::{
@@ -158,11 +158,8 @@ fn served(runtime: &Path, endpoint: Endpoint, lane: Lane, payload: &[u8]) -> Vec
         translator: &CounterTranslator,
         place: &place,
         endpoint,
-        admission: ValidAdmission {
-            deadline: Duration::from_secs(1),
-            frame_capacity: LIMIT,
-            retry_delay: Duration::from_millis(5),
-        },
+        admission: UnixAdmission::new(Duration::from_secs(1), Duration::from_millis(5))
+            .expect("admission"),
         budget: ValidTextBudget {
             nodes: 64,
             depth: 8,

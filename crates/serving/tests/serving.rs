@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use nexus::Unobserved;
 use nexus_exchange::lane::{Frame, Kind, Lane, LaneReading, LaneWriting};
-use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
+use nexus_exchange::{AdmissionAccess, ComponentName, ComponentTitle, Named, UnixAdmission};
 use nexus_serving::{OwnedListener, SocketBinding};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, ProcessId};
@@ -22,9 +22,9 @@ use signal::{
     FrameReading, FrameWriting, Greeting, Restorable, Signal, Signalizable,
 };
 use translator_serving::{
-    Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, FreshInstance,
-    InstanceId, MetaTranslating, NexusFailure, NodeLimit, PairReading, Pairing, PublicTranslating,
-    Rejection, TextLimits, Translator, ValidTextBudget,
+    Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, MetaTranslating,
+    NexusFailure, NodeLimit, PairReading, Pairing, PublicTranslating, Rejection, TextLimits,
+    Translator, ValidTextBudget,
 };
 
 const LIMIT: usize = 4096;
@@ -173,12 +173,8 @@ fn fixture(name: &str) -> PathBuf {
     directory
 }
 
-fn admission() -> ValidAdmission {
-    ValidAdmission {
-        deadline: Duration::from_secs(1),
-        frame_capacity: LIMIT,
-        retry_delay: Duration::from_millis(5),
-    }
+fn admission() -> UnixAdmission {
+    UnixAdmission::new(Duration::from_secs(1), Duration::from_millis(5)).expect("admission")
 }
 
 /// What every connection of a test's translator is served under.
@@ -597,22 +593,13 @@ fn a_meta_subscription_is_followed_until_the_nexus_ends_it() {
             (opened.kind, opened.payload),
             (Kind::Answered, b"Counted.1".to_vec())
         );
-        std::thread::sleep(admission().deadline + Duration::from_millis(250));
+        std::thread::sleep(admission().deadline() + Duration::from_millis(250));
         release.send(()).expect("release the end");
         let ended = subscriber.read_lane_frame(LIMIT).expect("ended");
         assert_eq!(ended.kind, Kind::Ended);
     });
     answering.join().expect("Nexus");
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
-}
-
-#[test]
-fn a_fresh_instance_is_thirty_two_hexadecimal_digits_and_new_each_time() {
-    let first = InstanceId::fresh().expect("first");
-    let second = InstanceId::fresh().expect("second");
-    assert_eq!(first.0.len(), 32);
-    assert!(first.0.chars().all(|digit| digit.is_ascii_hexdigit()));
-    assert_ne!(first, second);
 }
 
 #[test]
@@ -672,7 +659,6 @@ fn a_pairing_is_read_from_the_launchers_arguments() {
             "/bin/counter-nexus",
             "/bin/counter-translator",
             "70000",
-            "8388608",
             "25",
             "1048576",
             "64",
@@ -687,14 +673,15 @@ fn a_pairing_is_read_from_the_launchers_arguments() {
     assert_eq!(pairing.place.runtime.0, "/run/counter");
     assert_eq!(pairing.nexus_executable.0, "/bin/counter-nexus");
     assert_eq!(pairing.translator_executable.0, "/bin/counter-translator");
-    assert_eq!(pairing.admission.frame_capacity_bytes.0, 8_388_608);
+    assert_eq!(pairing.admission.frame_deadline.0, 70_000);
+    assert_eq!(pairing.admission.retry_delay.0, 25);
     assert_eq!(pairing.text_limits.depth_limit, DepthLimit(64));
     let extra =
         Pairing::from_arguments(arguments(&["more"])).expect_err("an extra argument is refused");
     assert_eq!(extra.to_string(), "unexpected launcher argument");
     let mut empty = arguments(&[]);
-    empty[4] = "0".into();
-    let refused = Pairing::from_arguments(empty).expect_err("no capacity");
+    empty[3] = "0".into();
+    let refused = Pairing::from_arguments(empty).expect_err("zero deadline");
     assert!(
         refused.to_string().starts_with("invalid admission: "),
         "{refused}"

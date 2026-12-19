@@ -1,7 +1,6 @@
 Library
 [ :shared_translator:[ Place ]            ; imports
   :nexus_exchange:[ Admission ]
-  :nexus_serving:[ InstanceId ]
   :nexus:[ Unobserved ]
   :signal:[ Signalizable ]
   :crate:translating:[ Translator ]
@@ -29,13 +28,11 @@ Library
                       [ emitted.{ [ Emission ] [ Result<Outcome Unobserved> ] } ] }
   BootstrapReading.{ [ Sized ] [] []                  ; the one bootstrap frame the pair launcher writes on
                      [ read_standard_input:[ Result<Self TranslatorError> ] ] }  ;   standard input, which is then closed
-  FreshInstance.{ [ Sized ] [] []                     ; a run's identifier from the kernel's randomness:
-                  [ fresh:[ Result<Self TranslatorError> ] ] }  ;   sixteen bytes, thirty-two hexadecimal digits
   Budgeting.{ [] [ Budget ] []                        ; a fresh budget for reading one request's text; the
               [ budget.[ Budget ] ] }                 ;   codec's own Budget, where the text feature has the codec
   PairReading.{ [ Sized ] [] []                       ; the launcher's arguments: the place's datom, the two
                 [ from_arguments:{ [ ⟦String⟧ ] [ Result<Self LaunchFailure> ] } ] }  ;   executables, the admission, the text limits
-  PairRunning.[ launch:{ [ Self ] [ Result<PairStopped LaunchFailure> ] } ]  ; the pair started, each bootstrapped with the other; ends stopped when told, otherwise in failure
+  PairRunning.[ launch:{ [ Self ] [ Result<PairStopped LaunchFailure> ] } ]  ; the pair started, each given its bootstrap; ends stopped when told, otherwise in failure
   IntegerArguments.[ integer!{ [ AsRef<str> ] [ Result<Integer LaunchFailure> ] } ]  ; the next argument as an integer, the name naming it when missing
   TranslatorServing.[ serve:{ [ Self Borrow<TranslatorBootstrap> ]  ; both sockets of the bootstrap's place served; ends only
                               [ Result<Infallible TranslatorError> ] } ]  ;   when the ordinary listener fails

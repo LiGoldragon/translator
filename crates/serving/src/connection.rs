@@ -8,7 +8,7 @@ use nexus::Unobserved;
 use nexus_exchange::lane::{
     Frame, Kind, Lane, LaneReading, LaneWriting, PeerCalling, Textual, TransportError,
 };
-use nexus_exchange::{DeadlineStream, ValidAdmission};
+use nexus_exchange::{AdmissionAccess, DeadlineStream, UnixAdmission};
 use nexus_querying::Patience;
 use nexus_serving::{Rejection, SocketPaths};
 use shared_translator::placement::Place;
@@ -28,7 +28,7 @@ pub struct Connection<'a, T> {
     pub place: &'a Place,
     /// The socket the connection came in on.
     pub endpoint: Endpoint,
-    pub admission: ValidAdmission,
+    pub admission: UnixAdmission,
     /// The budget all text is read within: the bootstrap's.
     pub budget: ValidTextBudget,
 }
@@ -50,7 +50,7 @@ where
         let caller = stream.peer_caller().map_err(TranslatorError::Transport)?;
         let mut io = self.deadline(stream)?;
         let request = io
-            .read_lane_frame(self.admission.frame_capacity)
+            .read_lane_frame(signal::MAXIMUM_SIGNAL_BYTES)
             .map_err(TranslatorError::Transport)?;
         if request.kind != Kind::Request {
             return Err(TranslatorError::Transport(TransportError::InvalidLength));
@@ -121,8 +121,8 @@ where
             .map_err(TranslatorError::Unreadable)?;
         call(query).call(
             socket,
-            Patience::Progress(self.admission.deadline),
-            FrameCapacity::from(self.admission.frame_capacity),
+            Patience::Progress(self.admission.deadline()),
+            FrameCapacity::from(signal::MAXIMUM_SIGNAL_BYTES),
             |response| {
                 let output = answered(response)?;
                 self.write(stream, &Self::text(request.lane.clone(), &output))
@@ -210,7 +210,7 @@ where
     fn deadline(&self, stream: &UnixStream) -> Result<DeadlineStream, TranslatorError> {
         DeadlineStream::new(
             stream.try_clone().map_err(TranslatorError::Io)?,
-            self.admission.deadline,
+            self.admission.deadline(),
         )
         .map_err(TranslatorError::Io)
     }
@@ -219,7 +219,7 @@ where
     fn write(&self, stream: &UnixStream, frame: &Frame) -> Result<(), TranslatorError> {
         let mut output = self.deadline(stream)?;
         output
-            .write_lane_frame(frame, self.admission.frame_capacity)
+            .write_lane_frame(frame, signal::MAXIMUM_SIGNAL_BYTES)
             .map_err(TranslatorError::Transport)
     }
 }

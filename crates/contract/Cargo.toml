@@ -1,6 +1,6 @@
 [package]
 name = "translator-contract"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -18,13 +18,13 @@ datom = ["dep:datom-codec", "dep:protos"]
 process = ["dep:nix", "dep:rustix"]
 
 [dependencies]
-nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "b066d9d26f75058f3d38c198036e53c1d1d20a2b", default-features = false }
+nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "1d2e8a22dcd64e4da64ceeddf14d021f708fd5c7", default-features = false }
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "f95dddeecaddf1a2ce9314e653c68862cc575e4d", optional = true }
 nix = { version = "0.30", features = ["fs", "poll", "process", "signal"], optional = true }
 protos = { git = "https://github.com/LiGoldragon/protos", rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3", optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
 rustix = { version = "1", features = ["process"], optional = true }
-signal = { git = "https://github.com/LiGoldragon/signal", rev = "1ba7c856c48da8bea78868ddb0026eea5d091a16", default-features = false }
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "c495fc62b42450b0718ae24d8989c92a71c103f5", default-features = false }
 
 [[test]]
 name = "process"

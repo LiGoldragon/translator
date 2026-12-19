@@ -7,22 +7,27 @@
 //! This test binary is its own launcher: run with `TRANSLATOR_PAIR_LAUNCHER`
 //! in its environment it launches a pair from its arguments, as a
 //! translator's pair binary does; run without it, it runs each case against
-//! a launcher of itself. Each child is a shell script that prints its process
-//! identifier on the launcher's standard output and then sleeps, so the test
-//! reads both identifiers as they are written; where the launcher is stopped
+//! a launcher of itself. Each child reads its typed bootstrap, reports its
+//! process identifier, and waits for a signal; where the launcher is stopped
 //! as it starts, its translator is this binary itself, run with no argument
 //! as a pair's children are, which waits for its end with no shell's start
 //! before it, since a shell that is starting can catch SIGTERM and go on.
 
 use std::io::{BufRead, BufReader, Read};
-use std::os::unix::process::CommandExt as _;
+use std::os::fd::AsFd;
+use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
+use std::time::Duration;
 
+use nexus_serving::{Bootstrap, BootstrapReading as NexusBootstrapReading};
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::signal::{Signal as ProcessSignal, kill, killpg};
 use nix::unistd::Pid;
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
-use translator_serving::{PairReading, PairRunning, Pairing};
+use translator_serving::{
+    BootstrapReading, PairReading, PairRunning, Pairing, TranslatorBootstrap,
+};
 
 const LAUNCHER: &str = "TRANSLATOR_PAIR_LAUNCHER";
 
@@ -30,6 +35,7 @@ fn main() -> ExitCode {
     if std::env::var_os(LAUNCHER).is_some() {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
         if arguments.is_empty() {
+            bootstrapped();
             waiting()
         }
         return match Pairing::from_arguments(arguments).and_then(Pairing::launch) {
@@ -80,6 +86,8 @@ fn main() -> ExitCode {
         starting(name, nexus, stopped);
         println!("test {name} ... ok");
     }
+    killed_launcher();
+    println!("test a_launcher_killed_alone_ends_both_children ... ok");
     ExitCode::SUCCESS
 }
 
@@ -168,7 +176,7 @@ impl Case {
 }
 
 impl Launched {
-    /// Starts a launcher of this binary with a pair of sleeping scripts, and
+    /// Starts a launcher of this binary with a pair of its bootstrap readers, and
     /// reads each child's process identifier as it prints it.
     fn start(directory: &Path) -> Self {
         let place = Place {
@@ -176,8 +184,8 @@ impl Launched {
             runtime: Runtime(directory.join("runtime").to_string_lossy().into_owned()),
             state: State(directory.join("state").to_string_lossy().into_owned()),
         };
-        let nexus = script(directory, "nexus");
-        let translator = script(directory, "translator");
+        let nexus = child(directory, "nexus");
+        let translator = child(directory, "translator");
         let mut launcher = Command::new(std::env::current_exe().expect("this binary"))
             .process_group(0)
             .env(LAUNCHER, "1")
@@ -186,7 +194,6 @@ impl Launched {
                 nexus.to_string_lossy().into_owned(),
                 translator.to_string_lossy().into_owned(),
                 "1000".into(),
-                "4096".into(),
                 "5".into(),
                 "64".into(),
                 "8".into(),
@@ -225,6 +232,44 @@ impl Launched {
     }
 }
 
+/// Kill only the launcher. Pidfds witness both exact children exiting
+/// without needing their adoption and reaping by PID 1 to have finished.
+fn killed_launcher() {
+    use rustix::process::{PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
+
+    let directory = fixture("killed");
+    let mut launched = Launched::start(&directory);
+    let children = [launched.nexus, launched.translator].map(|pid| {
+        pidfd_open(
+            rustix::process::Pid::from_raw(pid.as_raw()).expect("child PID"),
+            PidfdFlags::empty(),
+        )
+        .expect("child pidfd")
+    });
+    // One child is stopped, so it cannot cooperate in its own shutdown.
+    pidfd_send_signal(&children[0], Signal::STOP).expect("stop the Nexus");
+    launched.launcher.kill().expect("kill only the launcher");
+    let status = launched.launcher.wait().expect("launcher ended");
+    assert_eq!(status.signal(), Some(ProcessSignal::SIGKILL as i32));
+    let timeout = PollTimeout::try_from(Duration::from_secs(5)).expect("poll timeout");
+    let exited = children
+        .iter()
+        .map(|child| {
+            let mut event = [PollFd::new(child.as_fd(), PollFlags::POLLIN)];
+            let observed = poll(&mut event, timeout).is_ok_and(|ready| ready > 0)
+                && event[0].revents().is_some_and(|events| {
+                    events.intersects(PollFlags::POLLIN | PollFlags::POLLHUP)
+                });
+            if !observed {
+                let _ = pidfd_send_signal(child, Signal::KILL);
+            }
+            observed
+        })
+        .collect::<Vec<_>>();
+    std::fs::remove_dir_all(&directory).expect("fixture cleanup");
+    assert_eq!(exited, [true, true], "the kernel ends both children");
+}
+
 /// A launcher whose Nexus runs `nexus` as it starts, before its bootstrap is
 /// read, and whose translator is this binary waiting: the launch is a clean
 /// stop when `stopped`, and a failure otherwise; either way no process of its
@@ -246,7 +291,6 @@ fn starting(name: &str, nexus: &str, stopped: bool) {
             nexus.to_string_lossy().into_owned(),
             this.to_string_lossy().into_owned(),
             "1000".into(),
-            "4096".into(),
             "5".into(),
             "64".into(),
             "8".into(),
@@ -283,13 +327,38 @@ fn launcher_pid(launcher: &Child) -> Pid {
     Pid::from_raw(i32::try_from(launcher.id()).expect("a pid"))
 }
 
-/// A child of the pair: a script that reports itself and sleeps.
-fn script(directory: &Path, member: &str) -> PathBuf {
-    written(
-        directory,
-        member,
-        &format!("#!/bin/sh\necho {member} $$\nexec sleep 600\n"),
-    )
+/// The child names which typed bootstrap it is to read through its symlink.
+fn child(directory: &Path, member: &str) -> PathBuf {
+    let path = directory.join(member);
+    let this = std::env::current_exe().expect("this binary");
+    std::os::unix::fs::symlink(this, &path).expect("child symlink");
+    path
+}
+
+fn bootstrapped() {
+    let executable = std::env::args_os().next().expect("executable");
+    let (member, place, admission) = match Path::new(&executable)
+        .file_name()
+        .and_then(|name| name.to_str())
+    {
+        Some("nexus") => {
+            let bootstrap =
+                Bootstrap::read_bootstrap(std::io::stdin().lock()).expect("Nexus Bootstrap");
+            ("nexus", bootstrap.place, bootstrap.admission)
+        }
+        Some("translator") => {
+            let bootstrap =
+                TranslatorBootstrap::read_standard_input().expect("Translator Bootstrap");
+            assert_eq!(bootstrap.text_limits.node_limit.0, 64);
+            assert_eq!(bootstrap.text_limits.depth_limit.0, 8);
+            ("translator", bootstrap.place, bootstrap.admission)
+        }
+        _ => return,
+    };
+    assert_eq!(place.place_name.0, "counter");
+    assert_eq!(admission.frame_deadline.0, 1000);
+    assert_eq!(admission.retry_delay.0, 5);
+    println!("{member} {}", std::process::id());
 }
 
 /// A child of the pair: a script of `text`.

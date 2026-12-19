@@ -1,6 +1,6 @@
 [package]
 name = "translator"
-version = "0.14.4"
+version = "0.14.5"
 rust-version = "1.89"
 edition = "2021"
 license = "MIT OR Apache-2.0"
@@ -13,12 +13,7 @@ publish = false
 # revision the nexus crates take, so a consumer locks one revision of it; the
 # contract end takes nothing from it.
 [workspace]
-members = ["."]
-# Out of the workspace while they still take Signal 18.0.0 (1ba7c85), which
-# cannot share a graph with this crate's Signal 18.1.3 (signal links one
-# native name). They rejoin, with the patch named at the end of this file, when
-# they move onto this root.
-exclude = ["crates/client", "crates/contract", "crates/serving"]
+members = [".", "crates/client", "crates/contract", "crates/serving"]
 resolver = "2"
 
 [[bin]]
@@ -43,7 +38,7 @@ nix = { version = "0.30", features = ["poll", "socket"], optional = true }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["process", "fs"] }
 
-# The serving and client crates, and the nexus crates they take, name this
-# crate from git at an older revision, which still reads the old Signal. The
-# patch that makes that revision this crate itself is restored when the
-# sub-crates move onto this root.
+# Inside this workspace the published Translator used by Nexus is this
+# member, so the graph holds one copy.
+[patch."https://github.com/LiGoldragon/translator"]
+translator = { path = "." }

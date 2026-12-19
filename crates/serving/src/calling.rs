@@ -24,7 +24,19 @@ pub trait NexusCalling<Response>: Greeting + Sized {
         patience: Patience,
         capacity: FrameCapacity,
         answered: impl FnMut(Response) -> Result<(), TranslatorError>,
-    ) -> Result<(), TranslatorError>;
+    ) -> Result<(), TranslatorError> {
+        let stream = UnixStream::connect(socket).map_err(TranslatorError::Io)?;
+        self.opened(stream, patience, capacity)?.follow(answered)
+    }
+
+    /// Open the typed exchange on a connected stream, for a caller that
+    /// reads a readiness answer and keeps the connection alive.
+    fn opened(
+        self,
+        stream: UnixStream,
+        patience: Patience,
+        capacity: FrameCapacity,
+    ) -> Result<impl Querying<Query = Self, Response = Response>, TranslatorError>;
 }
 
 impl<Query, Response> NexusCalling<Response> for Query
@@ -34,18 +46,16 @@ where
     Response: rkyv::Archive,
     Signal<Delivery<Response>>: Restorable<Delivery<Response>>,
 {
-    fn call(
+    fn opened(
         self,
-        socket: &Path,
+        stream: UnixStream,
         patience: Patience,
         capacity: FrameCapacity,
-        answered: impl FnMut(Response) -> Result<(), TranslatorError>,
-    ) -> Result<(), TranslatorError> {
-        let stream = UnixStream::connect(socket).map_err(TranslatorError::Io)?;
+    ) -> Result<impl Querying<Query = Self, Response = Response>, TranslatorError> {
         let mut connection =
             QueryingConnection::<Query, Response>::greeted(stream, patience, capacity)?;
         connection.open(self)?;
-        connection.follow(answered)
+        Ok(connection)
     }
 }
 

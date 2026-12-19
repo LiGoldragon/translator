@@ -92,8 +92,11 @@ with the Signal of its `Rejection`: `Undecodable` when it does not restore,
 `Unadmitted` on the meta socket, which does not carry it. `Pairing` is the
 pair launcher's argument list (`PairReading`), and `PairRunning::launch`
 prepares the place, starts both processes, hands the Nexus its
-`nexus_serving::NexusBootstrap` with a fresh `InstanceId` (`FreshInstance`),
-naming the translator, and the translator its own, and stops the survivor.
+`nexus_serving::Bootstrap` (place and the two admission times) and the
+translator its own bootstrap with the text budget. The translator says
+Listening on the Nexus's meta socket, receives Acknowledged, and keeps that
+connection open while it serves. The launcher ends the other child when one
+ends, and the kernel ends both children if the launcher is killed.
 A translator implements `Translator`, `PublicTranslating`,
 `MetaTranslating` and `EmissionAnswering` for its own type, or, where its
 Nexus's contracts bear the traits of `translator-contract`, `Translator` and

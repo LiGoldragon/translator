@@ -7,30 +7,27 @@
 //! ends. The waiting is hand-written: it holds signal streams and child
 //! processes, which Ethos cannot name.
 
-use std::io::Write;
+use std::ffi::OsStr;
+use std::io::{self, Write};
 use std::process::Stdio;
 
-use nexus_exchange::{
-    Admission, FrameCapacityBytes, FrameDeadlineMilliseconds, RetryDelayMilliseconds,
-    ValidAdmission,
-};
-use nexus_serving::{InstanceId, NexusBootstrap};
+use nexus_exchange::{Admission, FrameDeadline, RetryDelay, UnixAdmission};
+use nexus_serving::Bootstrap;
+use nix::sys::prctl::set_pdeathsig;
 use nix::sys::signal::{Signal as ProcessSignal, kill};
-use nix::unistd::{Pid, Uid};
+use nix::unistd::{Pid, getpid, getppid};
 use shared_translator::placement::{
     Place, Preparable, runtime_path, state_path, validate_place_name,
 };
-use shared_translator::{
-    FrameCapacity, FrameWriting, PeerIdentity, ProcessId, Signalizable, UserId,
-};
+use shared_translator::{FrameCapacity, FrameWriting, Signalizable};
 use tokio::process::{Child, Command};
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
 
 use crate::budget::ValidTextBudget;
 use crate::generated::{
-    Budgeting, DepthLimit, FreshInstance, IntegerArguments, LaunchFailure, NexusExecutable,
-    NodeLimit, PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
+    Budgeting, DepthLimit, IntegerArguments, LaunchFailure, NexusExecutable, NodeLimit,
+    PairStopped, Pairing, TextLimits, TranslatorBootstrap, TranslatorExecutable,
 };
 pub use crate::generated::{PairReading, PairRunning};
 
@@ -40,7 +37,7 @@ type Failure = Box<dyn std::error::Error>;
 
 /// The launcher's whole argument list: `<Place> <nexus-executable>
 /// <translator-executable> <frame-deadline-milliseconds>
-/// <frame-capacity-bytes> <retry-delay-milliseconds> <text-node-limit>
+/// <retry-delay-milliseconds> <text-node-limit>
 /// <text-depth-limit>`, the place as its datom. The admission is checked here;
 /// the text limits are the translator's to check.
 impl PairReading for Pairing {
@@ -56,15 +53,10 @@ impl Pairing {
         let translator_executable =
             TranslatorExecutable(arguments.next().ok_or("TRANSLATOR_EXECUTABLE")?);
         let admission = Admission {
-            frame_deadline_milliseconds: FrameDeadlineMilliseconds(
-                arguments.integer("FRAME_DEADLINE_MILLISECONDS")?,
-            ),
-            frame_capacity_bytes: FrameCapacityBytes(arguments.integer("FRAME_CAPACITY_BYTES")?),
-            retry_delay_milliseconds: RetryDelayMilliseconds(
-                arguments.integer("RETRY_DELAY_MILLISECONDS")?,
-            ),
+            frame_deadline: FrameDeadline(arguments.integer("FRAME_DEADLINE_MILLISECONDS")?),
+            retry_delay: RetryDelay(arguments.integer("RETRY_DELAY_MILLISECONDS")?),
         };
-        ValidAdmission::try_from(&admission)
+        UnixAdmission::try_from(&admission)
             .map_err(|message| format!("invalid admission: {message}"))?;
         let text_limits = TextLimits {
             node_limit: NodeLimit(arguments.integer("TEXT_NODE_LIMIT")?),
@@ -99,9 +91,8 @@ impl<A: Iterator<Item = String>> IntegerArguments for A {
 }
 
 /// The place is prepared, the Nexus and the translator started, and each
-/// written its bootstrap naming the other's process, so each pins the other:
-/// the Nexus's [`NexusBootstrap`] with a fresh [`InstanceId`] for this run,
-/// the translator's with the text limits it starts with. The launch then
+/// written its bootstrap. The Nexus's [`Bootstrap`] holds the place and
+/// admission. The translator also starts with its text limits. The launch then
 /// waits: when either process ends, the other is stopped, and the launch ends
 /// in a failure naming the one that ended; when the launcher is told to end,
 /// by SIGTERM or SIGINT, both are stopped, and the launch ends in a clean
@@ -140,30 +131,18 @@ impl Pairing {
             .build()?;
         let told = Told::listen(&runtime)?;
         let _entered = runtime.enter();
-        let mut nexus = Command::new(&self.nexus_executable.0)
-            .stdin(Stdio::piped())
-            .spawn()?;
-        let mut translator = match Command::new(&self.translator_executable.0)
-            .stdin(Stdio::piped())
-            .spawn()
-        {
+        let mut nexus = spawn_pair_member(self.nexus_executable.0.as_ref())?;
+        let mut translator = match spawn_pair_member(self.translator_executable.0.as_ref()) {
             Ok(child) => child,
             Err(error) => {
                 nexus.stop(&runtime);
                 return Err(error.into());
             }
         };
-        let user_id = UserId(i64::from(Uid::current().as_raw()));
         let bootstrapped = (|| -> Result<(), Failure> {
-            let translator_process = translator.id().ok_or("translator ended unbootstrapped")?;
-            nexus.bootstrap(&NexusBootstrap {
+            nexus.bootstrap(&Bootstrap {
                 place: self.place.clone(),
                 admission: self.admission.clone(),
-                peer_identity: PeerIdentity {
-                    user_id,
-                    process_id: ProcessId(i64::from(translator_process)),
-                },
-                instance_id: InstanceId::fresh()?,
             })?;
             translator.bootstrap(&TranslatorBootstrap {
                 place: self.place.clone(),
@@ -193,6 +172,30 @@ impl Pairing {
             }
         }
     }
+}
+
+/// Tie the process to the launcher before it can read a Bootstrap or open
+/// a Matrix. A pipe would depend on the child being running and watching it;
+/// this also ends a blocked or stopped child if the launcher is killed.
+fn spawn_pair_member(executable: &OsStr) -> io::Result<Child> {
+    let launcher = getpid();
+    let mut command = Command::new(executable);
+    command.stdin(Stdio::piped());
+    // SAFETY: the post-fork closure calls only the Linux parent-death prctl
+    // and getppid via nix, and converts errno without allocating. It takes
+    // no lock, borrows no parent state, and fails before exec if the launcher
+    // died before the signal could be armed.
+    #[allow(unsafe_code)]
+    unsafe {
+        command.pre_exec(move || {
+            set_pdeathsig(ProcessSignal::SIGKILL).map_err(io::Error::from)?;
+            if getppid() != launcher {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            Ok(())
+        });
+    }
+    command.spawn()
 }
 
 /// What ended the pair's run.
