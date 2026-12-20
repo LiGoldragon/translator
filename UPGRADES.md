@@ -1,5 +1,12 @@
 # Upgrades
 
+## 0.14.7, serving 0.15.11, client 0.10.8, contract 0.7.8 — rejoin on Signal 18.1.7
+
+The complete workspace shares one Signal with Nexus serving 0.13.16.
+The Nexus started by the pair removes an abandoned staged Matrix before
+binding and reads only the final Matrix. A staged-only first write is
+not a usable initial Matrix. Wire and Matrix formats are unchanged.
+
 ## 0.14.6 — root-only Signal 18.1.7 bootstrap
 
 This temporary ref gives Nexus a Translator root on Signal 18.1.7. The

@@ -1,16 +1,19 @@
 [package]
 name = "translator"
-version = "0.14.6"
+version = "0.14.7"
 rust-version = "1.89"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# Publish the root on the new Signal first. The other members rejoin once
-# Nexus also pins this root and the new Signal.
+# The text lanes and the pair launcher every translator shares are members of
+# their own, each one dependency set: the client end a CLI links, the serving
+# end a translator process links, and the contract end a Nexus's own contract
+# crates link. The client and the serving take this crate from git at the
+# revision the nexus crates take, so a consumer locks one revision of it; the
+# contract end takes nothing from it.
 [workspace]
-members = ["."]
-exclude = ["crates/client", "crates/contract", "crates/serving"]
+members = [".", "crates/client", "crates/contract", "crates/serving"]
 resolver = "2"
 
 [[bin]]
@@ -34,3 +37,8 @@ nix = { version = "0.30", features = ["poll", "socket"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["process", "fs"] }
+
+# Inside this workspace the published Translator used by Nexus is this
+# member, so the graph holds one copy.
+[patch."https://github.com/LiGoldragon/translator"]
+translator = { path = "." }

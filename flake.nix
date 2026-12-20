@@ -4,7 +4,7 @@
   inputs = {
     base.url = "github:LiGoldragon/build-base";
     # The generator that regenerates each committed Ethos generation for its
-    # check: 52.0.3, the one the root crate is generated with.
+    # check: 52.0.3, the same pin Nexus uses for its build-time generator.
     ethos-zero = {
       url = "github:LiGoldragon/ethos-zero/81f12a02b8aca8e3fb5d0a8a2fccb91e3be22307";
       inputs.base.follows = "base";
@@ -21,18 +21,26 @@
       arguments = {
         cargoNix = ./Cargo.nix;
 
-        # The root runs with every feature on; checks for the other members
-        # return with those members after Nexus repins.
+        # Every test runs with every feature on.
         memberChecks =
           { check, ... }:
           {
             translator = check "translator" [ "default" "datom" "text" "unix" ];
+            translator-client = check "translator-client" [ "default" "datom" ];
+            translator-contract = check "translator-contract" [ "default" "datom" "process" ];
+            translator-serving = check "translator-serving" [ "default" "datom" "text" ];
           };
 
         extraChecks =
           { pkgs, toolchain, check, doc, ... }:
           let
-            generator = ethos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
+            cargoLock = builtins.fromTOML (builtins.readFile ./Cargo.lock);
+            cargoGenerator = lib.findSingle (package: package.name == "ethos-zero") null null cargoLock.package;
+            generator =
+              assert lib.assertMsg (
+                cargoGenerator != null && lib.hasSuffix "#${ethos-zero.rev}" (cargoGenerator.source or "")
+              ) "Translator and Nexus must generate with the same Ethos Zero revision";
+              ethos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
             generated = name: declaration: committed:
               pkgs.runCommand "translator-${name}-generated" {
                 inherit generator declaration committed;
@@ -49,9 +57,19 @@
           {
             # The placement tests under the default feature set alone.
             test-default-placement = check "translator" [ "default" ];
+            # translator-contract holds its kinds and traits with no feature, as
+            # a Nexus links it.
+            contract-without-features = check "translator-contract" [ "default" ];
+            # translator-serving holds its kinds, errors and calls without `text`.
+            serving-without-text = check "translator-serving" [ "default" ];
+            # translator-client's lane tests build and run without `datom`.
+            client-without-datom = check "translator-client" [ "default" ];
             identity-generated = generated "identity" ./identity.ethos ./generated/identity.rs;
             placement-generated = generated "placement" ./placement.ethos ./generated/placement.rs;
             unix-generated = generated "unix" ./unix.ethos ./generated/unix.rs;
+            client-generated = generated "client" ./crates/client/ethos/client.ethos ./crates/client/src/generated/client.rs;
+            contract-generated = generated "contract" ./crates/contract/ethos/contract.ethos ./crates/contract/src/generated/contract.rs;
+            serving-generated = generated "serving" ./crates/serving/ethos/serving.ethos ./crates/serving/src/generated/serving.rs;
             # Every member is rustfmt-clean, as `cargo fmt --all --check` reads it
             # in development; each generated module is kept out by its
             # `#[rustfmt::skip]` and proved by its *-generated check instead.
@@ -62,6 +80,11 @@
               touch "$out"
             '';
             doc = doc "translator" [ "default" "datom" "text" "unix" ] [ "-D" "warnings" ];
+            doc-translator-client = doc "translator-client" [ "default" "datom" ] [ "-D" "warnings" ];
+            doc-translator-contract = doc "translator-contract" [ "default" "datom" "process" ] [ "-D" "warnings" ];
+            doc-translator-serving = doc "translator-serving" [ "default" "datom" "text" ] [ "-D" "warnings" ];
+            # translator-serving's documentation links nothing `text` alone holds.
+            doc-serving-without-text = doc "translator-serving" [ "default" ] [ "-D" "warnings" ];
             # A place file made by mkPlaceFile, the tool run over a datom.
             place-file = self.lib.${pkgs.stdenv.hostPlatform.system}.mkPlaceFile {
               placeName = "main";
