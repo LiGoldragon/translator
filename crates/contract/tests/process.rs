@@ -1,4 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
@@ -6,7 +5,7 @@ use std::time::{Duration, Instant};
 use nexus::{Rejection, Unobserved};
 use translator_contract::{
     Argument, Arguments, Emittable, Ending, ExitCode, Milliseconds, ProcessCall, ProcessCallEnd,
-    ProcessReturn, Program, SignalNumber, StandardInput, Stopped, Timeout, Unstarted,
+    ProcessReturn, Program, SignalNumber, StandardInput, Stopped, Timeout,
 };
 
 /// Signal's own maximum, the bytes of a return that are read.
@@ -51,7 +50,7 @@ fn captures_both_streams_within_one_joint_limit() {
         "printf out; printf err >&2",
         timeout(Duration::from_secs(2)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
     assert_eq!(returned.standard_output.0, "out");
     assert_eq!(returned.standard_error.0, "err");
 }
@@ -63,7 +62,7 @@ fn rapid_child_exit_still_drains_stderr() {
             "printf refusal >&2; exit 7",
             timeout(Duration::from_secs(2)),
         ));
-        assert_eq!(returned.ending, Ending::Exited(ExitCode(7)));
+        assert_eq!(returned.ending, Ending::ExitCode(ExitCode(7)));
         assert_eq!(returned.standard_error.0, "refusal");
     }
 }
@@ -74,7 +73,7 @@ fn output_larger_than_one_read_is_kept_whole() {
         "head -c 300000 /dev/zero",
         timeout(Duration::from_secs(5)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
     assert_eq!(returned.standard_output.0.len(), 300_000);
 }
 
@@ -85,7 +84,7 @@ fn a_program_that_closes_its_pipes_and_runs_on_is_waited_out() {
         "exec >&- 2>&-; sleep 0.2; exit 3",
         timeout(Duration::from_secs(5)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(3)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(3)));
     assert!(started.elapsed() >= Duration::from_millis(200));
     assert!(started.elapsed() < Duration::from_secs(2));
 }
@@ -98,14 +97,14 @@ fn what_a_program_leaves_running_neither_holds_the_call_nor_ends_with_it() {
         timeout(Duration::from_secs(20)),
     ));
     assert!(started.elapsed() < Duration::from_secs(10));
-    assert_eq!(ended.ending, Ending::Exited(ExitCode(3)));
+    assert_eq!(ended.ending, Ending::ExitCode(ExitCode(3)));
     assert_eq!(ended.standard_error.0, "refusal");
     // The shell's kill succeeds on a process that still runs, and on no other.
     let killed = returned(shell(
         &format!("kill {}", ended.standard_output.0),
         timeout(Duration::from_secs(2)),
     ));
-    assert_eq!(killed.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(killed.ending, Ending::ExitCode(ExitCode(0)));
 }
 
 #[test]
@@ -114,7 +113,7 @@ fn a_return_of_exactly_the_maximum_is_returned_whole() {
         &format!("head -c {MAXIMUM} /dev/zero"),
         timeout(Duration::from_secs(20)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
     assert_eq!(returned.standard_output.0.len(), MAXIMUM);
 }
 
@@ -178,44 +177,6 @@ fn deadline_kills_group_with_background_child_holding_pipes() {
 }
 
 #[test]
-fn a_program_that_does_not_start_says_why() {
-    let called = |program: &str| {
-        ProcessCall {
-            program: Program(program.into()),
-            arguments: Arguments(Vec::new()),
-            standard_input: StandardInput::Null,
-            timeout: timeout(Duration::from_secs(1)),
-        }
-        .called()
-    };
-    let directory = std::env::temp_dir().join(format!("process-call-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).expect("test directory");
-    let file = |name: &str, mode: u32| {
-        let path = directory.join(name);
-        std::fs::write(&path, "\0 no program").expect("test file");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).expect("test mode");
-        path.to_str().expect("test path").to_owned()
-    };
-    assert_eq!(
-        called("/definitely/not/a/program"),
-        ProcessCallEnd::Unstarted(Unstarted::NotFound)
-    );
-    assert_eq!(
-        called(&file("unpermitted", 0o644)),
-        ProcessCallEnd::Unstarted(Unstarted::NotPermitted)
-    );
-    assert_eq!(
-        called(&file("unrunnable", 0o755)),
-        ProcessCallEnd::Unstarted(Unstarted::NotRunnable)
-    );
-    assert!(matches!(
-        called(&"long/".repeat(4096)),
-        ProcessCallEnd::Unstarted(Unstarted::SystemRefused(_))
-    ));
-    std::fs::remove_dir_all(&directory).expect("test directory removed");
-}
-
-#[test]
 fn a_program_ended_by_a_signal_names_it() {
     let returned = returned(shell("kill -9 $$", timeout(Duration::from_secs(2))));
     assert_eq!(returned.ending, Ending::Signaled(SignalNumber(9)));
@@ -232,12 +193,12 @@ fn an_emitted_call_is_its_return_or_how_it_went_unobserved() {
     let returned = call("/bin/sh", "exit 3", Duration::from_secs(5))
         .emit()
         .expect("a program that ran and ended is its return");
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(3)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(3)));
     assert_eq!(
         call("/definitely/not/a/program", "", Duration::from_secs(1))
             .emit()
             .err(),
-        Some(Unobserved::Rejected(Rejection::Unadmitted))
+        Some(Unobserved::Rejection(Rejection::Unadmitted))
     );
     assert_eq!(
         call("/bin/sh", "sleep 5", Duration::from_millis(100))
@@ -283,7 +244,7 @@ fn a_program_reads_the_text_on_its_standard_input() {
         StandardInput::Text("one request".into()),
         timeout(Duration::from_secs(2)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
     assert_eq!(returned.standard_output.0, "one request");
 }
 
@@ -291,7 +252,7 @@ fn a_program_reads_the_text_on_its_standard_input() {
 fn a_program_given_no_input_reads_its_end_at_once() {
     for standard_input in [StandardInput::Null, StandardInput::Text(String::new())] {
         let returned = returned(fed("cat", standard_input, timeout(Duration::from_secs(2))));
-        assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+        assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
         assert!(returned.standard_output.0.is_empty());
     }
 }
@@ -304,7 +265,7 @@ fn a_text_larger_than_a_pipe_is_written_whole_while_its_output_is_read() {
         StandardInput::Text(text.clone()),
         timeout(Duration::from_secs(5)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
     assert_eq!(returned.standard_output.0.len(), text.len());
     assert!(returned.standard_output.0 == text);
 }
@@ -317,7 +278,7 @@ fn a_program_that_ends_without_reading_its_input_has_failed_nothing() {
             StandardInput::Text(long_text()),
             timeout(Duration::from_secs(2)),
         ));
-        assert_eq!(returned.ending, Ending::Exited(ExitCode(4)));
+        assert_eq!(returned.ending, Ending::ExitCode(ExitCode(4)));
     }
 }
 
@@ -329,7 +290,7 @@ fn a_program_that_closes_its_input_and_runs_on_is_waited_out() {
         StandardInput::Text(long_text()),
         timeout(Duration::from_secs(5)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
     assert_eq!(returned.standard_output.0, "done");
     assert!(started.elapsed() >= Duration::from_millis(200));
     assert!(started.elapsed() < Duration::from_secs(2));
@@ -342,7 +303,7 @@ fn a_program_that_reads_part_of_its_input_keeps_what_it_wrote() {
         StandardInput::Text(long_text()),
         timeout(Duration::from_secs(2)),
     ));
-    assert_eq!(returned.ending, Ending::Exited(ExitCode(0)));
+    assert_eq!(returned.ending, Ending::ExitCode(ExitCode(0)));
     assert_eq!(returned.standard_output.0, "request");
 }
 

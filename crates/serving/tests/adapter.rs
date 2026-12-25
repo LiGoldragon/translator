@@ -6,6 +6,7 @@
 
 #![cfg(feature = "text")]
 
+use std::io::ErrorKind;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -16,8 +17,8 @@ use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, ProcessId};
 use signal::{
-    ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameReading,
-    FrameWriting, Restorable, Signal, Signalizable,
+    ByteViewable, Conclusion, Delivery, Dispatch, FrameCapacity, FrameError, FrameReading,
+    FrameWriting, Greeting, Restorable, Signal, Signalizable,
 };
 use translator_contract::{Answered, Emittable, Enveloping};
 use translator_serving::{
@@ -60,8 +61,8 @@ struct Call {
     query: Query,
 }
 
-impl Contracted for Call {
-    const CONTRACT_DIGEST: signal::ContractDigest =
+impl Greeting for Call {
+    const GREETING: signal::ContractDigest =
         signal::Handshake::of_source("Signal [] [ Call.{ Caller Query } ] [] []").contract_digest;
 }
 
@@ -208,14 +209,12 @@ fn nexus(
                 .expect("dispatch")
         };
         let deliver = |stream: &mut UnixStream, delivery: Delivery<Response>| {
-            stream
-                .write_frame(&delivery.signalize().expect("delivery"), capacity)
-                .expect("delivery frame");
+            stream.write_frame(&delivery.signalize().expect("delivery"), capacity)
         };
         let Dispatch::Greet(greeting) = read(&mut stream) else {
             panic!("the translator greets first");
         };
-        deliver(&mut stream, Delivery::Greeted(Call::receipt(&greeting)));
+        deliver(&mut stream, Delivery::Greeted(Call::receipt(&greeting))).expect("greeting frame");
         let Dispatch::Query(call) = read(&mut stream) else {
             panic!("the translator puts its query");
         };
@@ -224,8 +223,13 @@ fn nexus(
             call.caller.process_id,
             ProcessId(i64::from(std::process::id()))
         );
-        deliver(&mut stream, Delivery::Answer(response));
-        deliver(&mut stream, Delivery::End(Conclusion::Completed));
+        let failed = matches!(&response, Response::Failed(_));
+        deliver(&mut stream, Delivery::Answer(response)).expect("answer frame");
+        // A typed failure ends the translator’s call before it reads End.
+        match deliver(&mut stream, Delivery::End(Conclusion::Completed)) {
+            Err(FrameError::Io(error)) if failed && error.kind() == ErrorKind::BrokenPipe => {}
+            result => result.expect("end frame"),
+        }
     })
 }
 

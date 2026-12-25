@@ -191,7 +191,7 @@ pub enum Stopped {
     derive(datom_codec::Datomizable, datom_codec::Compositional)
 )]
 pub enum Ending {
-    Exited(ExitCode),
+    ExitCode(ExitCode),
     Signaled(SignalNumber),
 }
 #[rustfmt::skip]
@@ -239,6 +239,6 @@ pub trait Enveloping: Sized {
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-7924799363932000230i64),
+    ::signal::ContractDigest(-7891195494581728245i64),
     &[::nexus::DIGEST],
 );

@@ -20,7 +20,7 @@ Library
   Stopped.[ TimedOut                                   ; something may have been done: past its Timeout,
             OutputTooLarge                             ;   more output than a signal holds,
             Lost ]                                     ;   or its pipes or its end could not be followed
-  Ending.[ Exited.ExitCode                             ; by itself,
+  Ending.[ ExitCode                             ; by itself,
            Signaled.SignalNumber ]                     ;   or by a signal from elsewhere
   ProcessReturn.{ Ending StandardOutput StandardError }
   ProcessCallEnd.[ Unstarted Stopped ProcessReturn ] ]

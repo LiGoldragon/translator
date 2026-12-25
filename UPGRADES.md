@@ -1,12 +1,28 @@
 # Upgrades
 
-## translator 0.15.0 — canonical Datom and type-named variants
+## translator-client 0.11.0, translator-contract 0.8.0, translator-serving 0.17.0
+
+The whole workspace takes Nexus 0.20.0 and Signal 19.0.0. The
+root Translator 0.15.0 pin used by Nexus and its clients is `d42370a`;
+use that same root with these child crates so they share one Cargo
+identity. The root commit is retained by the main merge.
+
+Connections use Signal’s `Greeting`. A process that exits now reports
+`Ending::ExitCode`, not `Ending::Exited`; the exit code and archive shape
+are unchanged. Signals and clients must be regenerated and repinned
+together.
+
+## translator 0.15.1 — canonical Datom and type-named variants
 
 The root uses Signal 19 and Datom Codec 0.42.0. `Principal` now writes
 `UserId` and `PeerId` in place of `Login` and `Peer`. The compiler
 `nexus-configure` answers `SignalFile` or `PlaceFileRefusal` in place of
 `Compiled` or `Refused`. These names change in Rust and Datom, not
-in the archive. Place paths render bare when possible.
+in the archive. A name or path that can stand bare is refused in
+guillemets: write it bare, in the place datom and in nexus-configure’s
+argument. Paths with spaces still need guillemets. The root `DIGEST`
+moves from `6618725831781828789` to `7793935494649049984`; repin a Nexus
+and its translator that import `:shared_translator:` as a pair.
 
 ## translator-client 0.10.1 — what a CLI cannot do is told as a datom
 

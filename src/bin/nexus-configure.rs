@@ -15,7 +15,7 @@ use translator::placement::{Compilation, Configured};
 
 /// The one argument, read as what nexus-configure takes.
 trait ReadsArguments {
-    const USAGE: &'static str = "usage: nexus-configure '{ «datom file» «signal file» }'";
+    const USAGE: &'static str = "usage: nexus-configure '{ datom-file signal-file }'";
     fn compilation(&self) -> Result<Compilation, String>;
 }
 

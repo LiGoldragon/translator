@@ -19,7 +19,7 @@ use nexus_exchange::{ComponentName, ComponentTitle, Named, ValidAdmission};
 use nexus_serving::{Listeners, Listening, MetaAnswering, MetaConnection, MetaServing, Reply};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, PeerIdentity, ProcessId, UserId};
-use signal::Contracted;
+use signal::Greeting;
 use translator_serving::{
     Budgeting, Connection, ConnectionServing, EmissionAnswering, Endpoint, MetaTranslating,
     NexusFailure, PublicTranslating, Translator, ValidTextBudget,
@@ -84,8 +84,8 @@ struct NexusCall {
     query: MetaQuery,
 }
 
-impl Contracted for NexusCall {
-    const CONTRACT_DIGEST: signal::ContractDigest =
+impl Greeting for NexusCall {
+    const GREETING: signal::ContractDigest =
         signal::Handshake::of_source("Signal [] [ Call.{ Caller MetaQuery } ] [] []")
             .contract_digest;
 }

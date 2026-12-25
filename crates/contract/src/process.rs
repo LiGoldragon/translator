@@ -42,7 +42,7 @@ impl Emittable for ProcessCall {
     fn emit(&self) -> Result<ProcessReturn, Unobserved> {
         match self.called() {
             ProcessCallEnd::ProcessReturn(returned) => Ok(returned),
-            ProcessCallEnd::Unstarted(_) => Err(Unobserved::Rejected(Rejection::Unadmitted)),
+            ProcessCallEnd::Unstarted(_) => Err(Unobserved::Rejection(Rejection::Unadmitted)),
             ProcessCallEnd::Stopped(_) => Err(Unobserved::Unanswered),
         }
     }
@@ -103,7 +103,7 @@ impl From<ExitStatus> for Ending {
     fn from(status: ExitStatus) -> Self {
         match status.signal() {
             Some(signal) => Self::Signaled(SignalNumber(i64::from(signal))),
-            None => Self::Exited(ExitCode(i64::from(status.code().unwrap_or_default()))),
+            None => Self::ExitCode(ExitCode(i64::from(status.code().unwrap_or_default()))),
         }
     }
 }
