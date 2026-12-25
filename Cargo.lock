@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "translator-client"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "translator-serving"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "datom-codec",
  "futures-channel",

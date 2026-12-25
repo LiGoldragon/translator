@@ -281,7 +281,7 @@ fn a_call_the_nexus_failed_is_answered_with_its_failure() {
     answering.join().expect("Nexus");
     assert_eq!(frames.len(), 1, "{frames:?}");
     assert_eq!(frames[0].kind, Kind::Failed);
-    assert_eq!(text(&frames[0]), "Signal(\"no such count\")");
+    assert_eq!(text(&frames[0]), r#"Unserved.«Signal("no such count")»"#);
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }
 

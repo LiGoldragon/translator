@@ -74,6 +74,8 @@ pub use budget::ValidTextBudget;
 pub use calling::{EmissionRestoring, NexusCalling};
 #[cfg(feature = "text")]
 pub use connection::{Connection, ConnectionServing};
+#[cfg(feature = "datom")]
+pub use error::Failure;
 pub use error::TranslatorError;
 pub use generated::{
     Budgeting, DIGEST, DepthLimit, EmissionAnswering, Endpoint, LaunchFailure, NexusExecutable,

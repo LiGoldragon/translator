@@ -67,7 +67,7 @@ ends them. A configuration missing, unreadable or invalid is refused naming
 the file, `Missing.<path>`, `Unreadable.{ <path> <reason> }` or `Invalid.{
 <path> <reason> }`, with exit 2, and nothing is sent. `request_stream`
 delivers every answer until `Ended`, and `Failed` is the error carrying its
-text; `request` returns the first answer. The invocation reads Datom, under
+datom; `request` returns the first answer. The invocation reads Datom, under
 the `datom` feature; it links no runtime.
 
 `translator-serving` is the translator process's end; its `text` feature,
@@ -84,9 +84,10 @@ budget, carried whole to the Nexus's socket as its call with the Caller, on
 a connection of its own, for every exchange is one connection, dialed by
 the side that begins it, and every answer of its exchange written back as
 text until the Nexus ends
-it, then `Ended`, or `Failed` with what ended it. Every exchange ends, a
-one-answer exchange after its answer as a subscription after its last
-frame, so the translator needs no knowledge of which answer is a frame. An
+it, then `Ended`, or `Failed` with the datom of what ended it. Every
+exchange ends, a one-answer exchange after its answer as a subscription
+after its last frame, so the translator needs no knowledge of which answer
+is a frame. An
 emission is answered with its outcome, or, refused before the call, `Failed`
 with the Signal of its `Rejection`: `Undecodable` when it does not restore,
 `Unadmitted` on the meta socket, which does not carry it. `Pairing` is the

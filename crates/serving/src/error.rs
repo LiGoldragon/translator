@@ -7,8 +7,7 @@ use translator_contract::NexusFailure;
 
 use crate::generated::LaunchFailure;
 
-/// What goes wrong serving one connection. A failure answered to a client is
-/// this error's text.
+/// What goes wrong serving one connection.
 #[derive(Debug)]
 pub enum TranslatorError {
     Io(std::io::Error),
@@ -35,6 +34,26 @@ impl std::fmt::Display for TranslatorError {
 }
 
 impl std::error::Error for TranslatorError {}
+
+/// An error as a client is answered with it, as a datom.
+#[cfg(feature = "datom")]
+#[derive(Clone, Debug, PartialEq, Eq, datom_codec::Datomizable)]
+pub enum Failure {
+    /// The request's text did not decode: the codec's own error, whole.
+    Unreadable(datom_codec::Error),
+    /// Any other, in its words.
+    Unserved(String),
+}
+
+#[cfg(feature = "datom")]
+impl From<TranslatorError> for Failure {
+    fn from(error: TranslatorError) -> Self {
+        match error {
+            TranslatorError::Unreadable(error) => Self::Unreadable(error),
+            error => Self::Unserved(error.to_string()),
+        }
+    }
+}
 
 impl From<ExchangeError> for TranslatorError {
     fn from(error: ExchangeError) -> Self {

@@ -460,12 +460,12 @@ fn the_nexuss_failure_is_answered_as_a_failure() {
         b"Count.3",
     ));
     answering.join().expect("Nexus");
-    assert_eq!(refusal(&answer), "Signal(\"no such count\")");
+    assert_eq!(refusal(&answer), r#"Unserved.«Signal("no such count")»"#);
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }
 
 #[test]
-fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
+fn text_that_does_not_decode_is_answered_with_the_datom_of_the_codecs_error() {
     let directory = fixture("unreadable");
     let answer = only(served(
         &directory,
@@ -473,7 +473,7 @@ fn text_that_does_not_decode_is_answered_with_the_codec_error_whole() {
         Lane::PublicText,
         b"Count.{",
     ));
-    assert!(refusal(&answer).starts_with("Unreadable("), "{answer:?}");
+    assert!(refusal(&answer).starts_with("Unreadable.{"), "{answer:?}");
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }
 
@@ -619,14 +619,14 @@ fn each_socket_carries_only_its_own_lanes() {
         Lane::MetaText,
         b"Count.4",
     ));
-    assert_eq!(refusal(&meta_on_public), "LaneUnavailable");
+    assert_eq!(refusal(&meta_on_public), "Unserved.LaneUnavailable");
     let public_on_meta = only(served(
         Path::new("/nonexistent"),
         Endpoint::Meta,
         Lane::PublicText,
         b"Count.4",
     ));
-    assert_eq!(refusal(&public_on_meta), "LaneUnavailable");
+    assert_eq!(refusal(&public_on_meta), "Unserved.LaneUnavailable");
 }
 
 #[test]

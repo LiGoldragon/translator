@@ -1,5 +1,17 @@
 # Upgrades
 
+## translator-client 0.10.0 and translator-serving 0.16.0 — a failure is answered as its datom
+
+- **A `Failed` text answer carries the datom of a `Failure`**:
+  `Unreadable.<the codec's error>` where the request's text did not decode, or
+  `Unserved.«…»`, any other in its words. It carried the error in Rust's form.
+- **`ClientError::Failed` holds it**, and displays as that datom alone; a CLI
+  prints it so. It was a `ClientError::Protocol`, which is now only a broken
+  lane.
+
+To upgrade, repin both together at this release, and match
+`ClientError::Failed` where `Protocol` was matched for a failed request.
+
 ## translator-contract 0.7.1 — the program's end ends the call
 
 - **A `ProcessCall` ends when its program ends**, with what its pipes hold

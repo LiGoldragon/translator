@@ -111,7 +111,7 @@ fn a_meta_request_returns_its_first_answer() {
 }
 
 #[test]
-fn a_failed_answer_is_the_error_and_carries_its_text() {
+fn a_failed_answer_is_the_error_and_reads_as_its_datom() {
     let directory = fixture("failed");
     let client = TextClient::at::<Probe>(&place(&directory), TextLane::PublicText, LIMIT);
     let served = translator(
@@ -120,14 +120,12 @@ fn a_failed_answer_is_the_error_and_carries_its_text() {
         vec![answer(
             Lane::PublicText,
             Kind::Failed,
-            "translator is awaiting settings",
+            "Unserved.«awaiting settings»",
         )],
     );
     let failure = client.request("Count.1").expect_err("failed");
-    assert!(
-        matches!(&failure, ClientError::Protocol(text) if text == "translator is awaiting settings"),
-        "{failure}"
-    );
+    assert!(matches!(failure, ClientError::Failed(_)), "{failure:?}");
+    assert_eq!(failure.to_string(), "Unserved.«awaiting settings»");
     served.join().expect("translator");
     std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }

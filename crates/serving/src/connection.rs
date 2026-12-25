@@ -17,7 +17,7 @@ use translator_contract::NexusFailure;
 
 use crate::budget::ValidTextBudget;
 use crate::calling::{EmissionRestoring, NexusCalling};
-use crate::error::TranslatorError;
+use crate::error::{Failure, TranslatorError};
 use crate::generated::{Budgeting, EmissionAnswering, Endpoint};
 use crate::translating::{MetaTranslating, PublicTranslating};
 
@@ -37,8 +37,8 @@ pub trait ConnectionServing {
     /// Serves one connection: its one request frame, read within the
     /// admission deadline, then its answers. A text request is answered with
     /// each answer of its exchange and then `Ended`, or with `Failed`
-    /// carrying the refusal or failure that ended it; an emission with its
-    /// one outcome, or `Failed`.
+    /// carrying the [`Failure`] that ended it, as its datom; an emission with
+    /// its one outcome, or `Failed`.
     fn serve(&self, stream: &mut UnixStream) -> Result<(), TranslatorError>;
 }
 
@@ -174,7 +174,7 @@ where
     }
 
     /// Ends a text answer: `Ended` after its last answer, or `Failed`
-    /// carrying what ended it.
+    /// carrying the datom of what ended it.
     fn end(
         &self,
         stream: &UnixStream,
@@ -190,7 +190,7 @@ where
             Err(error) => Frame {
                 lane,
                 kind: Kind::Failed,
-                payload: error.to_string().into_bytes(),
+                payload: shared_translator::encode(&Failure::from(error)).into_bytes(),
             },
         };
         self.write(stream, &ending)

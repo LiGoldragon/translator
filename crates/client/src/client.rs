@@ -66,7 +66,7 @@ pub trait TextRequesting {
     fn request(&self, text: &str) -> Result<String, ClientError>;
 
     /// Sends `text` and delivers each answer in order, until the translator
-    /// ends them: `Ended` is `Ok`, `Failed` is the error carrying its text,
+    /// ends them: `Ended` is `Ok`, `Failed` is the error carrying its datom,
     /// and a connection closed before either is a broken lane. Returning
     /// false stops after that answer and closes the connection.
     fn request_stream(
@@ -117,7 +117,7 @@ impl TextRequesting for TextClient {
             match response.kind {
                 Kind::Answered if receive(&text) => {}
                 Kind::Answered | Kind::Ended => return Ok(()),
-                Kind::Failed => return Err(ClientError::Protocol(text)),
+                Kind::Failed => return Err(ClientError::Failed(text)),
                 Kind::Request => {
                     return Err(ClientError::Protocol(
                         "translator answered with request kind".into(),
@@ -133,14 +133,18 @@ impl TextRequesting for TextClient {
 pub enum ClientError {
     Io(std::io::Error),
     Transport(TransportError),
-    /// The translator broke the lane's protocol, or failed the request with
-    /// this text.
+    /// The translator broke the lane's protocol.
     Protocol(String),
+    /// The translator failed the request, with the datom of what went wrong.
+    Failed(String),
 }
 
 impl std::fmt::Display for ClientError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "translator client error: {self:?}")
+        match self {
+            Self::Failed(datom) => formatter.write_str(datom),
+            broken => write!(formatter, "translator client error: {broken:?}"),
+        }
     }
 }
 
