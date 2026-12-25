@@ -243,13 +243,13 @@ rec {
       };
       "datom-codec" = rec {
         crateName = "datom-codec";
-        version = "0.42.0";
+        version = "0.43.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/datom-codec";
-          rev = "17a49247e06c377cf49a6079fa5472f131947d89";
-          sha256 = "0rm8kin3283yiz52zksb5kkawsr6rdzpacp836kh6mbaqfwgl6cg";
+          rev = "af2c61709a13ed0d6b1b708ad7ac230918fb415b";
+          sha256 = "1rr9d2351f8rzmyr93xqygdvx6zy4p6wp50zv389bchw76mrb3bq";
         };
         libName = "datom_codec";
         dependencies = [
@@ -269,13 +269,13 @@ rec {
       };
       "datom-codec-derive" = rec {
         crateName = "datom-codec-derive";
-        version = "0.35.0";
+        version = "0.36.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/datom-codec";
-          rev = "17a49247e06c377cf49a6079fa5472f131947d89";
-          sha256 = "0rm8kin3283yiz52zksb5kkawsr6rdzpacp836kh6mbaqfwgl6cg";
+          rev = "af2c61709a13ed0d6b1b708ad7ac230918fb415b";
+          sha256 = "1rr9d2351f8rzmyr93xqygdvx6zy4p6wp50zv389bchw76mrb3bq";
         };
         procMacro = true;
         libName = "datom_codec_derive";
@@ -700,13 +700,13 @@ rec {
       };
       "protos" = rec {
         crateName = "protos";
-        version = "0.37.0";
+        version = "0.38.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/protos";
-          rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3";
-          sha256 = "0cdzr3dnm2d98scy3ycqqaschagxfh50gdzjn7yb6wvm4nldg2y0";
+          rev = "ad0264ba8929758e43fd0be1cf2d79a893326d4a";
+          sha256 = "1m3yb9v9s8czcds7z2l2ya9rbb6y3s8wc5afchy438g8g3rc37vw";
         };
         features = {
           "rkyv" = [ "dep:rkyv" ];
@@ -1083,14 +1083,14 @@ rec {
       };
       "signal" = rec {
         crateName = "signal";
-        version = "19.0.0";
+        version = "20.0.0";
         edition = "2024";
         links = "signal";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/signal";
-          rev = "c238f37cb9a507b67096894a98e4ca80e387187a";
-          sha256 = "0xnkrrlfapn9a6hqvm37w8ih2cmr8czm99696c66n0fna3zxzqjn";
+          rev = "96e32521f36ea84992d21f12369a21605502f339";
+          sha256 = "0ri3b87qdwk9jy637i58dbka4dprkshphsa3p0byh3r6ywa4rb69";
         };
         dependencies = [
           {
@@ -1305,7 +1305,7 @@ rec {
       };
       "translator" = rec {
         crateName = "translator";
-        version = "0.15.0";
+        version = "0.16.0";
         edition = "2021";
         crateBin = [
           {

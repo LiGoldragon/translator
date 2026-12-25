@@ -1,5 +1,13 @@
 # Upgrades
 
+## translator 0.16.0 — shared library repin
+
+Breaking in Rust under `datom`: use Signal 20.0.0, Protos 0.38.0 and
+Datom Codec 0.43.0 together. The
+projection is checked with Ethos Zero 54.0.0. The root's archive, place
+format and digest are unchanged from 0.15.0. The nexus-configure usage
+shows the bare path spelling already required by 0.15.0.
+
 ## translator 0.15.0 — canonical Datom and type-named variants
 
 The root uses Signal 19 and Datom Codec 0.42.0. `Principal` now writes
