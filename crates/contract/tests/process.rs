@@ -91,6 +91,24 @@ fn a_program_that_closes_its_pipes_and_runs_on_is_waited_out() {
 }
 
 #[test]
+fn what_a_program_leaves_running_neither_holds_the_call_nor_ends_with_it() {
+    let started = Instant::now();
+    let ended = returned(shell(
+        "sleep 30 & printf $!; printf refusal >&2; exit 3",
+        timeout(Duration::from_secs(20)),
+    ));
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert_eq!(ended.ending, Ending::Exited(ExitCode(3)));
+    assert_eq!(ended.standard_error.0, "refusal");
+    // The shell's kill succeeds on a process that still runs, and on no other.
+    let killed = returned(shell(
+        &format!("kill {}", ended.standard_output.0),
+        timeout(Duration::from_secs(2)),
+    ));
+    assert_eq!(killed.ending, Ending::Exited(ExitCode(0)));
+}
+
+#[test]
 fn a_return_of_exactly_the_maximum_is_returned_whole() {
     let returned = returned(shell(
         &format!("head -c {MAXIMUM} /dev/zero"),

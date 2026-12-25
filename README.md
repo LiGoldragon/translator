@@ -134,7 +134,8 @@ the `ProcessReturn`, `Rejected.Unadmitted` when it was `Unstarted` and
 `Unanswered` when it was `Stopped`. `ProcessCall::called` runs the program as
 a process group of its own, waits on its input, its pipes, its end and the
 deadline, and answers its `ProcessCallEnd`; a stopped program is killed with
-its whole group and reaped. A program that ends or closes its input before
-the text is written whole has failed nothing; the rest is dropped. The text
-is not bounded: the Nexus writes it. Under `datom` its kinds read and write
+its whole group and reaped. The program's end ends the call, with what its
+pipes hold then: what it left running is left running. A program that ends or
+closes its input before the text is written whole has failed nothing; the
+rest is dropped. The text is not bounded: the Nexus writes it. Under `datom` its kinds read and write
 as text, the text of a `StandardInput` among them.

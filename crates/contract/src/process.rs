@@ -4,10 +4,12 @@
 //! or the one text the call carries, and keeps what it wrote on both pipes
 //! while the two together stay within signal's own maximum. The call waits on
 //! events: the input able to take more of its text, a pipe with something to
-//! read or closed, the program's end, the deadline. A program that ends or
-//! closes its input before the text is written whole has failed nothing: the
-//! rest is dropped. Crossing the limit or reaching the deadline kills the
-//! whole group and reaps the program before the call returns.
+//! read or closed, the program's end, the deadline. The program's end ends the
+//! call, with what its pipes hold then: what it left running is left running.
+//! A program that ends or closes its input before the text is written whole
+//! has failed nothing: the rest is dropped. Crossing the limit or reaching the
+//! deadline kills the whole group and reaps the program before the call
+//! returns.
 
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::{AsFd, OwnedFd};
@@ -279,8 +281,8 @@ trait Collecting: Sized {
     fn collected(self) -> Result<ProcessReturn, Stopped>;
 
     /// Feeds the program its text and keeps what both pipes write until the
-    /// program has ended and both have closed, waiting on each event in turn.
-    /// Text the program has not taken by then is dropped.
+    /// program has ended, waiting on each event in turn. Text the program has
+    /// not taken by then is dropped.
     fn collect(&mut self) -> Result<ProcessReturn, Stopped>;
 
     /// The bytes still to keep before both pipes together reach the limit.
@@ -288,9 +290,8 @@ trait Collecting: Sized {
 
     /// Waits for the next event: the open input able to take more or closed
     /// by the program, an open pipe with something to read or closed, or the
-    /// program's end, `ended`, while it has not `exited`. The deadline
-    /// reached is the error.
-    fn awaited(&self, ended: &OwnedFd, exited: bool) -> Result<(), Stopped>;
+    /// program's end, `ended`. The deadline reached is the error.
+    fn awaited(&self, ended: &OwnedFd) -> Result<(), Stopped>;
 
     /// Kills the program's whole group and reaps the program.
     fn terminate(&mut self);
@@ -314,27 +315,23 @@ impl Collecting for Running<'_> {
         self.input.writer.unblocked()?;
         self.stdout.reader.unblocked()?;
         self.stderr.reader.unblocked()?;
-        let mut exited = None;
         loop {
             self.input.fed()?;
+            // Asked before the pipes are read: a program that has ended has
+            // written all it will on them.
+            let exited = self.child.try_wait().map_err(|_| Stopped::Lost)?;
             let room = self.room();
             self.stdout.drained(room)?;
             let room = self.room();
             self.stderr.drained(room)?;
-            if exited.is_none() {
-                exited = self.child.try_wait().map_err(|_| Stopped::Lost)?;
-            }
-            if let Some(status) = exited
-                && self.stdout.reader.is_none()
-                && self.stderr.reader.is_none()
-            {
+            if let Some(status) = exited {
                 return Ok(ProcessReturn {
                     ending: status.into(),
                     standard_output: StandardOutput(self.stdout.text()),
                     standard_error: StandardError(self.stderr.text()),
                 });
             }
-            self.awaited(&ended, exited.is_some())?;
+            self.awaited(&ended)?;
         }
     }
 
@@ -345,7 +342,7 @@ impl Collecting for Running<'_> {
             .saturating_sub(self.stderr.kept.len())
     }
 
-    fn awaited(&self, ended: &OwnedFd, exited: bool) -> Result<(), Stopped> {
+    fn awaited(&self, ended: &OwnedFd) -> Result<(), Stopped> {
         let remaining = self
             .limits
             .deadline
@@ -363,9 +360,7 @@ impl Collecting for Running<'_> {
         if let Some(reader) = &self.stderr.reader {
             watched.push(PollFd::new(reader.as_fd(), PollFlags::POLLIN));
         }
-        if !exited {
-            watched.push(PollFd::new(ended.as_fd(), PollFlags::POLLIN));
-        }
+        watched.push(PollFd::new(ended.as_fd(), PollFlags::POLLIN));
         // The wait ends no later than the millisecond after the deadline.
         let timeout = i32::try_from(remaining.as_millis().saturating_add(1))
             .ok()

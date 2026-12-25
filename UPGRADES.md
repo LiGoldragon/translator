@@ -1,5 +1,14 @@
 # Upgrades
 
+## translator-contract 0.7.1 — the program's end ends the call
+
+- **A `ProcessCall` ends when its program ends**, with what its pipes hold
+  then. A process the program leaves behind, as `wl-copy` leaves the holder of
+  the clipboard, neither holds the call to its deadline nor is killed by it.
+  While the program runs, the deadline kills the whole group as before.
+
+To upgrade, repin; nothing is written differently.
+
 ## translator-contract 0.7.0 and translator-serving 0.15.0 — the nine ends of a process call
 
 From vision nexus-translator 0.2.0, The contract.
