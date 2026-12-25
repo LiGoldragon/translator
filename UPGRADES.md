@@ -1,5 +1,13 @@
 # Upgrades
 
+## translator 0.15.0 — canonical Datom and type-named variants
+
+The root uses Signal 19 and Datom Codec 0.42.0. `Principal` now writes
+`UserId` and `PeerId` in place of `Login` and `Peer`. The compiler
+`nexus-configure` answers `SignalFile` or `PlaceFileRefusal` in place of
+`Compiled` or `Refused`. These names change in Rust and Datom, not
+in the archive. Place paths render bare when possible.
+
 ## translator-client 0.10.1 — what a CLI cannot do is told as a datom
 
 - **A `ClientError` displays as a datom whichever it is**, under the `datom`

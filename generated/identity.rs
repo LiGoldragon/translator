@@ -83,11 +83,11 @@ pub struct PeerBinding {
     derive(datom_codec::Datomizable, datom_codec::Compositional)
 )]
 pub enum Principal {
-    Login(UserId),
-    Peer(PeerId),
+    UserId(UserId),
+    PeerId(PeerId),
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-5060286458104727243i64),
+    ::signal::ContractDigest(-8290999013999004414i64),
     &[],
 );

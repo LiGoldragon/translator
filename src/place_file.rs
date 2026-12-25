@@ -308,8 +308,8 @@ mod compiling {
                     .write_place(&place)
                 });
             match compiled {
-                Ok(()) => Configured::Compiled(SignalFile(self.signal_file.0.clone())),
-                Err(refusal) => Configured::Refused(refusal),
+                Ok(()) => Configured::SignalFile(SignalFile(self.signal_file.0.clone())),
+                Err(refusal) => Configured::PlaceFileRefusal(refusal),
             }
         }
     }

@@ -50,7 +50,7 @@ fn a_datom_place_compiles_into_the_place_file() {
         root.compilation("{ main /run/user/1001/nexus/main /home/li/.local/state/nexus/main }\n");
     assert_eq!(
         compilation.compile(),
-        Configured::Compiled(compilation.signal_file.clone())
+        Configured::SignalFile(compilation.signal_file.clone())
     );
     assert_eq!(
         PlaceFile {
@@ -79,9 +79,9 @@ fn a_datom_that_is_no_place_is_refused_naming_the_datom_file() {
         let named = |fault: &FileFault| fault.file_path.0 == compilation.datom_file.0;
         assert!(
             match &refused {
-                Configured::Refused(PlaceFileRefusal::Undecodable(fault)) =>
+                Configured::PlaceFileRefusal(PlaceFileRefusal::Undecodable(fault)) =>
                     undecodable && named(fault),
-                Configured::Refused(PlaceFileRefusal::Invalid(fault)) =>
+                Configured::PlaceFileRefusal(PlaceFileRefusal::Invalid(fault)) =>
                     !undecodable && named(fault),
                 _ => false,
             },
@@ -97,27 +97,23 @@ fn the_tool_takes_one_datom_and_answers_one() {
     let compilation = root.compilation("{ main /run/user/1001/nexus/main /state/main }");
     let tool = env!("CARGO_BIN_EXE_nexus-configure");
     let compiled = Command::new(tool)
-        .arg(format!(
-            "{{ «{}» «{}» }}",
-            compilation.datom_file.0, compilation.signal_file.0
-        ))
+        .arg(translator::encode(&compilation))
         .output()
         .expect("nexus-configure runs");
     assert!(compiled.status.success(), "{compiled:?}");
     assert_eq!(
         String::from_utf8_lossy(&compiled.stdout).trim(),
-        format!("Compiled.{}", compilation.signal_file.0)
+        format!("SignalFile.{}", compilation.signal_file.0)
     );
     let refused = Command::new(tool)
-        .arg(format!(
-            "{{ «{}» «{}» }}",
-            root.0.join("absent.datom").display(),
-            compilation.signal_file.0
-        ))
+        .arg(translator::encode(&Compilation {
+            datom_file: DatomFile(root.0.join("absent.datom").display().to_string()),
+            signal_file: compilation.signal_file,
+        }))
         .output()
         .expect("nexus-configure runs");
     assert_eq!(refused.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&refused.stdout).starts_with("Refused.Unreadable."));
+    assert!(String::from_utf8_lossy(&refused.stdout).starts_with("PlaceFileRefusal.Unreadable."));
     let usage = Command::new(tool).output().expect("nexus-configure runs");
     assert_eq!(usage.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&usage.stderr).starts_with("usage:"));
