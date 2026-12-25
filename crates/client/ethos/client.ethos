@@ -10,6 +10,8 @@ Library
                          Missing.ConfigurationPath
                          Unreadable.ConfigurationFault
                          Invalid.ConfigurationFault ]
+  ClientFailure.[ Unplaced.Reason                      ; the place does not resolve, in the words of why
+                  Unserved.Reason ]                    ; the request came to no answer, in the words of why
   Printed.{} ]                                         ; every answer printed, the translator having ended them
 [ ConfigurationReading.[ read.[ Result<ClientConfiguration ConfigurationRefusal> ] ]  ; traits: the configuration a file holds, or why not
   AnswerPrinting.[ print_answers.[ Result<Printed ClientError> ] ] ]  ; the datom sent, each answer printed on a line of its own

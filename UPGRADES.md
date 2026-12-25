@@ -1,5 +1,16 @@
 # Upgrades
 
+## translator-client 0.10.1 — what a CLI cannot do is told as a datom
+
+- **A `ClientError` displays as a datom whichever it is**, under the `datom`
+  feature: `Unserved.«<socket>: Connection refused (os error 111)»` where
+  nobody listens, `Unserved.«…»` where the lane broke. It read `translator
+  client error:` and Rust's form.
+- **A place that does not resolve is `Unplaced.«…»`**, declared with
+  `Unserved` as `ClientFailure`.
+
+To upgrade, repin; nothing is written differently.
+
 ## translator-client 0.10.0 and translator-serving 0.16.0 — a failure is answered as its datom
 
 - **A `Failed` text answer carries the datom of a `Failure`**:

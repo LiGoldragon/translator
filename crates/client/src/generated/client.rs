@@ -90,6 +90,16 @@ pub enum ConfigurationRefusal {
     feature = "datom",
     derive(datom_codec::Datomizable, datom_codec::Compositional)
 )]
+pub enum ClientFailure {
+    Unplaced(Reason),
+    Unserved(Reason),
+}
+#[rustfmt::skip]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "datom",
+    derive(datom_codec::Datomizable, datom_codec::Compositional)
+)]
 pub struct Printed {}
 #[rustfmt::skip]
 pub trait ConfigurationReading {
@@ -101,6 +111,6 @@ pub trait AnswerPrinting {
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(2699034097185059615i64),
+    ::signal::ContractDigest(-2361145592939494864i64),
     &[::shared_translator::DIGEST],
 );

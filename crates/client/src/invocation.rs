@@ -3,14 +3,16 @@
 
 use std::process::ExitCode;
 
+use datom_codec::Datomizable;
 use nexus_exchange::Named;
+use protos::{Protosizable, Textualizable};
 use shared_translator::placement::PlaceResolutionError;
 
 use crate::client::{ClientError, TextClient, TextRequesting, TranslatorPlacing};
 use crate::configuration::{ConfigurationFile, ConfigurationLocating};
 pub use crate::generated::AnswerPrinting;
 use crate::generated::ConfigurationReading;
-use crate::generated::{ConfigurationRefusal, Printed, TextLane};
+use crate::generated::{ClientFailure, ConfigurationRefusal, Printed, Reason, TextLane};
 
 /// The text lane a CLI speaks on, and the one datom it sends.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,10 +82,9 @@ impl AnswerPrinting for TextInvocation {
 /// A CLI run whole: its arguments, its configuration, its answers.
 pub trait TextCommand {
     /// Runs the CLI of the Nexus `Component` on `lane`: each answer printed,
-    /// then success; a failure the translator answered, or a broken lane,
-    /// printed on standard error, exit 1; a refusal before anything is sent,
-    /// printed on standard error, a configuration refusal as its datom
-    /// naming the file, exit 2.
+    /// then success; a failure the translator answered, or no answer, printed
+    /// on standard error as its datom, exit 1; a refusal before anything is
+    /// sent printed there so too, or how the CLI is used, exit 2.
     fn run<Component: Named>(lane: TextLane, arguments: impl Iterator<Item = String>) -> ExitCode;
 }
 
@@ -110,27 +111,36 @@ impl TextCommand for TextInvocation {
     }
 }
 
+/// A value as the CLI prints it: its datom.
+pub(crate) trait Written {
+    fn written(&self) -> String;
+}
+
+impl<Value: Datomizable> Written for Value {
+    fn written(&self) -> String {
+        self.datomize(Vec::new()).protosize().textualize()
+    }
+}
+
 /// A refusal as the CLI reports it.
 pub trait RefusalReporting {
     /// The status a CLI that sent nothing exits with.
     const EXIT: u8 = 2;
 
-    /// What the CLI prints: a configuration refusal as its datom, naming the
-    /// file.
+    /// What the CLI prints: a refusal as its datom, that of a configuration
+    /// naming the file, or how the CLI is used.
     fn text<Component: Named>(&self) -> String;
 }
 
 impl RefusalReporting for InvocationRefusal {
     fn text<Component: Named>(&self) -> String {
-        use datom_codec::Datomizable;
-        use protos::{Protosizable, Textualizable};
         match self {
             Self::Usage => format!(
                 "usage: {name} '<datom>'; the place is the one {name}.datom names in the configuration home",
                 name = Component::name().0,
             ),
-            Self::Configuration(refusal) => refusal.datomize(Vec::new()).protosize().textualize(),
-            Self::Place(error) => error.to_string(),
+            Self::Configuration(refusal) => refusal.written(),
+            Self::Place(error) => ClientFailure::Unplaced(Reason(error.to_string())).written(),
         }
     }
 }

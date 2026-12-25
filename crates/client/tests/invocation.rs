@@ -9,10 +9,11 @@ mod common;
 use std::path::PathBuf;
 
 use common::{Probe, fixture};
+use shared_translator::placement::PlaceResolutionError;
 use translator_client::{
     ClientConfiguration, ConfigurationFault, ConfigurationFile, ConfigurationLocating,
     ConfigurationPath, ConfigurationReading, ConfigurationRefusal, InvocationRefusal, Invoking,
-    RefusalReporting, TextInvocation, TextLane,
+    RefusalReporting, TextClient, TextInvocation, TextLane, TextRequesting,
 };
 
 /// A configuration home of the test's own, its `nexus` directory made.
@@ -78,6 +79,25 @@ fn a_configuration_missing_unreadable_or_invalid_is_refused_naming_its_file() {
         InvocationRefusal::Configuration(ConfigurationRefusal::Unreadable(_))
     ));
     std::fs::remove_dir_all(home).expect("fixture cleanup");
+}
+
+#[test]
+fn a_place_that_does_not_resolve_and_a_translator_nobody_runs_are_told_as_datoms() {
+    let unplaced = InvocationRefusal::Place(PlaceResolutionError::EmptyName).text::<Probe>();
+    assert!(unplaced.starts_with("Unplaced.«"), "{unplaced}");
+    let directory = fixture("unserved");
+    let client = TextClient {
+        socket: directory.join("probe-translator.sock"),
+        lane: TextLane::PublicText,
+        admission_limit: 1_000,
+    };
+    let unserved = client.request("Count.1").expect_err("nobody listens");
+    let (told, socket) = (unserved.to_string(), client.socket.to_string_lossy());
+    assert!(
+        told.starts_with("Unserved.«") && told.contains(&*socket),
+        "{told}"
+    );
+    std::fs::remove_dir_all(directory).expect("fixture cleanup");
 }
 
 #[test]

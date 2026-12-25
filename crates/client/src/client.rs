@@ -8,6 +8,10 @@ use nexus_exchange::{Named, SocketPaths};
 use shared_translator::placement::{Place, PlaceResolutionError, resolve_place};
 
 use crate::generated::TextLane;
+#[cfg(feature = "datom")]
+use crate::generated::{ClientFailure, Reason};
+#[cfg(feature = "datom")]
+use crate::invocation::Written;
 
 /// One text lane of a translator, at the socket it is served on, and the
 /// largest frame written to it or read from it.
@@ -92,7 +96,10 @@ impl TextRequesting for TextClient {
         mut receive: impl FnMut(&str) -> bool,
     ) -> Result<(), ClientError> {
         let lane = Lane::from(self.lane.clone());
-        let mut stream = UnixStream::connect(&self.socket).map_err(ClientError::Io)?;
+        let mut stream = UnixStream::connect(&self.socket).map_err(|error| {
+            let named = format!("{}: {error}", self.socket.display());
+            ClientError::Io(std::io::Error::new(error.kind(), named))
+        })?;
         stream
             .write_lane_frame(
                 &Frame {
@@ -139,12 +146,19 @@ pub enum ClientError {
     Failed(String),
 }
 
+/// The datom the translator failed the request with, or that of what kept it
+/// from an answer: its words alone, where no datom is compiled in.
 impl std::fmt::Display for ClientError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Failed(datom) => formatter.write_str(datom),
-            broken => write!(formatter, "translator client error: {broken:?}"),
-        }
+        let reason = match self {
+            Self::Failed(datom) => return formatter.write_str(datom),
+            Self::Io(error) => error.to_string(),
+            Self::Transport(error) => error.to_string(),
+            Self::Protocol(broken) => broken.clone(),
+        };
+        #[cfg(feature = "datom")]
+        let reason = ClientFailure::Unserved(Reason(reason)).written();
+        formatter.write_str(&reason)
     }
 }
 
