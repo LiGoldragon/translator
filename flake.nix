@@ -3,10 +3,9 @@
 
   inputs = {
     base.url = "github:LiGoldragon/build-base";
-    # The generator that regenerates each committed Ethos generation for its
-    # check: 41.0.0, the one the nexus crates are generated with.
+    # The generator that checks committed Ethos projections.
     ethos-zero = {
-      url = "github:LiGoldragon/ethos-zero/ab7a180db70193a0e6cd0a6e4467b49aab977e74";
+      url = "github:LiGoldragon/ethos-zero/892d067224f7cc98e5708dd3ff5e94ce96c8ac3f";
       inputs.base.follows = "base";
     };
   };
@@ -83,7 +82,7 @@
             place-file = self.lib.${pkgs.stdenv.hostPlatform.system}.mkPlaceFile {
               placeName = "main";
               runtime = "/run/user/1000/nexus/main";
-              state = "/home/example/.local/state/nexus/main";
+              state = "/home/example/.local/state/nexus/main place";
             };
           };
       };
@@ -124,13 +123,27 @@
           }:
           let
             pkgs = base.lib.contexts.${system}.pkgs;
+            # Datom distinguishes opaque strings from bare atoms. Separators
+            # such as a dot or a colon need no guillemets in a string.
+            datomString =
+              value:
+              let
+                delimiters = [
+                  "{" "}" "[" "]" "⟦" "⟧" "<" ">" "«" "»" "(" ")" "⟨" "⟩"
+                  "⟬" "⟭" "⟪" "⟫" "‹" "›" "⦃" "⦄" "⦅" "⦆" ";"
+                ];
+              in
+              if value == "" || builtins.match ".*[[:space:]].*" value != null
+                || lib.any (glyph: lib.hasInfix glyph value) delimiters
+              then "«${value}»"
+              else value;
             datom = pkgs.writeText "nexus-place-${placeName}.datom" ''
-              { «${placeName}» «${runtime}» «${state}» }
+              { ${datomString placeName} ${datomString runtime} ${datomString state} }
             '';
           in
           pkgs.runCommand "nexus-place-${placeName}.signal" { } ''
             ${self.packages.${system}.nexus-configure}/bin/nexus-configure \
-              "{ «${datom}» «$PWD/place.signal» }"
+              "{ ${datom} $PWD/place.signal }"
             cp place.signal "$out"
           '';
       });

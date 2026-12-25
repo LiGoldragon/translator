@@ -143,7 +143,7 @@ where
         };
         let outcome = match self.translator.emitted(emission) {
             Ok(outcome) => outcome,
-            Err(Unobserved::Rejected(rejection)) => return self.reject(stream, rejection),
+            Err(Unobserved::Rejection(rejection)) => return self.reject(stream, rejection),
             Err(Unobserved::Unanswered | Unobserved::Unsubmitted) => return Ok(()),
         };
         let outcome = outcome.signalize().map_err(TranslatorError::Unarchivable)?;

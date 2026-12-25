@@ -203,8 +203,8 @@ pub struct Compilation {
     derive(datom_codec::Datomizable, datom_codec::Compositional)
 )]
 pub enum Configured {
-    Compiled(SignalFile),
-    Refused(PlaceFileRefusal),
+    SignalFile(SignalFile),
+    PlaceFileRefusal(PlaceFileRefusal),
 }
 #[rustfmt::skip]
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
@@ -221,6 +221,6 @@ pub trait Preparable {
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-1413462793561747844i64),
+    ::signal::ContractDigest(-8505149003989840659i64),
     &[],
 );

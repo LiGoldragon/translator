@@ -2,10 +2,10 @@
 //! place file every Nexus reads before any socket opens.
 //!
 //! ```sh
-//! nexus-configure '{ «place.datom» «flow-nexus.signal» }'
+//! nexus-configure '{ place.datom flow-nexus.signal }'
 //! ```
 //!
-//! It answers one datom: `Compiled.<signal file>` (exit 0), or `Refused.`
+//! It answers one datom: `SignalFile.<signal file>` (exit 0), or `PlaceFileRefusal.`
 //! with the file at fault and why (exit 2).
 
 use datom_codec::Budget;
@@ -15,7 +15,7 @@ use translator::placement::{Compilation, Configured};
 
 /// The one argument, read as what nexus-configure takes.
 trait ReadsArguments {
-    const USAGE: &'static str = "usage: nexus-configure '{ «datom file» «signal file» }'";
+    const USAGE: &'static str = "usage: nexus-configure '{ datom-file signal-file }'";
     fn compilation(&self) -> Result<Compilation, String>;
 }
 
@@ -47,7 +47,7 @@ fn main() -> ExitCode {
     let configured = compilation.compile();
     println!("{}", translator::encode(&configured));
     match configured {
-        Configured::Compiled(_) => ExitCode::SUCCESS,
-        Configured::Refused(_) => ExitCode::from(2),
+        Configured::SignalFile(_) => ExitCode::SUCCESS,
+        Configured::PlaceFileRefusal(_) => ExitCode::from(2),
     }
 }

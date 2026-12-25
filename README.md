@@ -33,10 +33,10 @@ refused, naming it. One tool compiles it from datom for all of them:
 
 ```sh
 echo '{ main /run/user/1001/nexus/main /home/li/.local/state/nexus/main }' > place.datom
-nexus-configure '{ «place.datom» «/home/li/.config/nexus/main/flow-nexus.signal» }'
+nexus-configure '{ place.datom /home/li/.config/nexus/main/flow-nexus.signal }'
 ```
 
-It answers `Compiled.<signal file>` (exit 0) or `Refused.` with the file at
+It answers `SignalFile.<signal file>` (exit 0) or `PlaceFileRefusal.` with the file at
 fault and why (exit 2). In Nix the file is its own derivation,
 `lib.<system>.mkPlaceFile { placeName; runtime; state; }`.
 

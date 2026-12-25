@@ -18,8 +18,8 @@ use nexus_serving::{OwnedListener, SocketBinding};
 use shared_translator::placement::{Place, PlaceName, Runtime, State};
 use shared_translator::{Caller, ProcessId};
 use signal::{
-    ByteViewable, Conclusion, Contracted, Delivery, Dispatch, FrameCapacity, FrameError,
-    FrameReading, FrameWriting, Restorable, Signal, Signalizable,
+    ByteViewable, Conclusion, Delivery, Dispatch, FrameCapacity, FrameError, FrameReading,
+    FrameWriting, Greeting, Restorable, Signal, Signalizable,
 };
 use translator_serving::{
     Connection, ConnectionServing, DepthLimit, EmissionAnswering, Endpoint, FreshInstance,
@@ -65,8 +65,8 @@ struct Call {
     query: Query,
 }
 
-impl Contracted for Call {
-    const CONTRACT_DIGEST: signal::ContractDigest =
+impl Greeting for Call {
+    const GREETING: signal::ContractDigest =
         signal::Handshake::of_source("Signal [] [ Call.{ Caller Query } ] [] []").contract_digest;
 }
 
@@ -147,7 +147,7 @@ impl EmissionAnswering for CounterTranslator {
     fn emitted(&self, emission: Ping) -> Result<Pong, Unobserved> {
         match emission {
             Ping::Accepted => Ok(Pong::Pong),
-            Ping::Refused => Err(Unobserved::Rejected(Rejection::Unadmitted)),
+            Ping::Refused => Err(Unobserved::Rejection(Rejection::Unadmitted)),
             Ping::Lost => Err(Unobserved::Unanswered),
         }
     }

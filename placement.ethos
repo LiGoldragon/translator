@@ -17,8 +17,8 @@ Library
   DatomFile.String                       ; a place written in datom
   SignalFile.String                      ; the place file, framed signal
   Compilation.{ DatomFile SignalFile }   ; what nexus-configure takes
-  Configured.[ Compiled.SignalFile       ; what nexus-configure answers
-               Refused.PlaceFileRefusal ]
+  Configured.[ SignalFile       ; what nexus-configure answers
+               PlaceFileRefusal ]
   Prepared.{} ]                          ; a place made ready for its Nexus to start
 [ Preparable.[ prepare_for_start.[ Result<Prepared PlacePreparationError> ] ] ]  ; traits: legacy state moved, then the directories made
 []
