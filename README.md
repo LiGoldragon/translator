@@ -122,17 +122,18 @@ socket answers bears `Answered`, the contract's output or the
 every translator can make, a `Program` with its `Arguments` and its
 `StandardInput`, `Null` or one `Text` written to the program and then closed,
 within its `Timeout` in milliseconds; what it returns on both output pipes is
-kept to signal's own maximum, `MAXIMUM_SIGNAL_BYTES`, and a return that
-outgrows it is `Unanswered`, with no more of it held; a Nexus puts the
+kept to signal's own maximum, `MAXIMUM_SIGNAL_BYTES`; a Nexus puts the
 program and the timeout in its own emission, and the translator makes the
-call of them. Under the `process`
-feature, which a translator turns on, a `ProcessCall` is `Emittable`, its
-outcome the `Returned`, `Rejected.Unadmitted` when no program ran and
-`Unanswered` when one ran and returned nothing. `ProcessCall::called` runs
-the program as a process group of its own, waits on its input, its pipes,
-its end and the deadline, and its `ProcessOutcome` tells by how far the call
-got, `Returned` with the status and what both pipes wrote, `Unstarted` when
-no program ran, `Unfinished` when one ran and returned nothing, killed with
+call of them. A call ends in one of nine ways, its `ProcessCallEnd`:
+`Unstarted`, `NotFound`, `NotPermitted`, `NotRunnable` or `SystemRefused`,
+where nothing was done; `Stopped`, `TimedOut`, `OutputTooLarge` or `Lost`,
+where something may have been; or a `ProcessReturn`, its `Ending` `Exited`
+or `Signaled`, with what both pipes wrote. Under the `process` feature,
+which a translator turns on, a `ProcessCall` is `Emittable`: its outcome is
+the `ProcessReturn`, `Rejected.Unadmitted` when it was `Unstarted` and
+`Unanswered` when it was `Stopped`. `ProcessCall::called` runs the program as
+a process group of its own, waits on its input, its pipes, its end and the
+deadline, and answers its `ProcessCallEnd`; a stopped program is killed with
 its whole group and reaped. A program that ends or closes its input before
 the text is written whole has failed nothing; the rest is dropped. The text
 is not bounded: the Nexus writes it. Under `datom` its kinds read and write

@@ -21,8 +21,9 @@
 //!
 //! [`ProcessCall`] is the one call every translator can make: a [`Program`]
 //! with its [`Arguments`] and its [`StandardInput`], nothing or one text,
-//! within its [`Timeout`]. What it returns is kept to signal's own maximum,
-//! `MAXIMUM_SIGNAL_BYTES`, and a return that outgrows it is unanswered. A
+//! within its [`Timeout`]. It ends in one of the nine ways [`ProcessCallEnd`]
+//! names. What it returns is kept to signal's own maximum,
+//! `MAXIMUM_SIGNAL_BYTES`. A
 //! Nexus puts the program and the timeout in its own emission; the
 //! translator makes the call of them and emits it. Emitting it
 //! is compiled in only under the `process` feature, which a translator turns
@@ -40,9 +41,4 @@ mod generated;
 #[cfg(feature = "process")]
 mod process;
 
-pub use generated::{
-    Answered, Argument, Arguments, DIGEST, Emittable, Enveloping, NexusFailure, ProcessCall,
-    Program, StandardInput, Timeout,
-};
-#[cfg(feature = "process")]
-pub use process::{ProcessOutcome, Returned, Unfinished, Unstarted};
+pub use generated::*;

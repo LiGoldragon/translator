@@ -1,5 +1,25 @@
 # Upgrades
 
+## translator-contract 0.7.0 and translator-serving 0.15.0 — the nine ends of a process call
+
+From vision nexus-translator 0.2.0, The contract.
+
+- **`ProcessCall::called` answers `ProcessCallEnd`**, declared in the
+  contract's Ethos: `Unstarted.[ NotFound NotPermitted NotRunnable
+  SystemRefused.ErrorNumber ]`, `Stopped.[ TimedOut OutputTooLarge Lost ]`, or
+  `ProcessReturn.{ Ending StandardOutput StandardError }`, its `Ending`
+  `Exited.ExitCode` or `Signaled.SignalNumber`. The hand-written
+  `ProcessOutcome`, `Returned`, `Unstarted` and `Unfinished` are gone.
+- **`ProcessCall`'s outcome under `emit` is `ProcessReturn`**, its output as
+  text. `Unstarted` stays `Rejected.Unadmitted`, and `Stopped` is `Unanswered`.
+- **`Timeout` is `Milliseconds`**, itself an `Integer`. No time at all, or
+  less, is `TimedOut`.
+- translator-serving 0.15.0 takes translator-contract 0.7.0; nothing else in
+  it changes.
+
+To upgrade, repin translator-contract and translator-serving together at this
+release; write `Timeout(Milliseconds(n))`, and match the ends by their names.
+
 ## translator-contract 0.6.0 — a call's return is read to signal's own maximum
 
 From vision nexus 1.4.0, The bounds of serving.

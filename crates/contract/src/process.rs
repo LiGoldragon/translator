@@ -11,7 +11,7 @@
 
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::{AsFd, OwnedFd};
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
@@ -25,74 +25,31 @@ use nexus::{Rejection, Unobserved};
 
 use signal::MAXIMUM_SIGNAL_BYTES;
 
-use crate::generated::{Emittable, ProcessCall, StandardInput, Timeout};
-
-/// What a called program returned: how it ended, and what it wrote.
-#[derive(Debug)]
-pub struct Returned {
-    pub status: ExitStatus,
-    pub stdout: Vec<u8>,
-    pub stderr: Vec<u8>,
-}
-
-/// Why no program ran.
-#[derive(Debug)]
-pub enum Unstarted {
-    /// The timeout names no moment to end at.
-    Timeout,
-    /// The program did not start.
-    Spawn(std::io::Error),
-}
-
-/// Why a program that ran, in part or whole, returned nothing. It was killed
-/// with its whole group and reaped.
-#[derive(Debug)]
-pub enum Unfinished {
-    /// A pipe could not be read, written or waited on.
-    Pipe(std::io::Error),
-    /// The program's end could not be waited on.
-    Wait(std::io::Error),
-    /// The deadline came first.
-    Deadline,
-    /// Both pipes together outgrew signal's own maximum.
-    OutputLimit,
-}
-
-/// The outcome of one process call, by how far the call got.
-#[derive(Debug)]
-pub enum ProcessOutcome {
-    /// The program ran and ended.
-    Returned(Returned),
-    /// No program ran.
-    Unstarted(Unstarted),
-    /// A program ran, in part or whole, and returned nothing.
-    Unfinished(Unfinished),
-}
+use crate::generated::{
+    Emittable, Ending, ErrorNumber, ExitCode, ProcessCall, ProcessCallEnd, ProcessReturn,
+    SignalNumber, StandardError, StandardInput, StandardOutput, Stopped, Timeout, Unstarted,
+};
 
 /// A process call emitted: what the program returned, or how the call went
-/// unobserved. A program that could not be run is
-/// [`Rejection::Unadmitted`], nothing having been done; a program that ran
-/// and returned nothing is [`Unobserved::Unanswered`], as it may have done
-/// its work. What stopped it is told by [`ProcessCall::called`].
+/// unobserved. An [`Unstarted`] program is [`Rejection::Unadmitted`], nothing
+/// having been done; a [`Stopped`] one is [`Unobserved::Unanswered`], as it
+/// may have done its work.
 impl Emittable for ProcessCall {
-    type Outcome = Returned;
+    type Outcome = ProcessReturn;
 
-    fn emit(&self) -> Result<Returned, Unobserved> {
+    fn emit(&self) -> Result<ProcessReturn, Unobserved> {
         match self.called() {
-            ProcessOutcome::Returned(returned) => Ok(returned),
-            ProcessOutcome::Unstarted(_) => Err(Unobserved::Rejected(Rejection::Unadmitted)),
-            ProcessOutcome::Unfinished(_) => Err(Unobserved::Unanswered),
+            ProcessCallEnd::ProcessReturn(returned) => Ok(returned),
+            ProcessCallEnd::Unstarted(_) => Err(Unobserved::Rejected(Rejection::Unadmitted)),
+            ProcessCallEnd::Stopped(_) => Err(Unobserved::Unanswered),
         }
     }
 }
 
 impl ProcessCall {
-    /// The call made, and how far it got: what the program returned, or
-    /// what kept it from running or from returning.
-    pub fn called(&self) -> ProcessOutcome {
-        let Some(limits) = self.timeout.limits() else {
-            return ProcessOutcome::Unstarted(Unstarted::Timeout);
-        };
+    /// The call made, and how it ended.
+    pub fn called(&self) -> ProcessCallEnd {
+        let limits = self.timeout.limits();
         let mut command = Command::new(&self.program.0);
         command
             .args(self.arguments.0.iter().map(|argument| &argument.0))
@@ -102,7 +59,7 @@ impl ProcessCall {
             .process_group(0);
         let mut child = match command.spawn() {
             Ok(child) => child,
-            Err(error) => return ProcessOutcome::Unstarted(Unstarted::Spawn(error)),
+            Err(error) => return ProcessCallEnd::Unstarted(error.into()),
         };
         let running = Running {
             input: Feed {
@@ -121,8 +78,30 @@ impl ProcessCall {
             limits,
         };
         match running.collected() {
-            Ok(returned) => ProcessOutcome::Returned(returned),
-            Err(unfinished) => ProcessOutcome::Unfinished(unfinished),
+            Ok(returned) => ProcessCallEnd::ProcessReturn(returned),
+            Err(stopped) => ProcessCallEnd::Stopped(stopped),
+        }
+    }
+}
+
+/// Why the system started no program. A call it never saw, one with a NUL
+/// byte in it, is refused as the system refuses an invalid argument.
+impl From<std::io::Error> for Unstarted {
+    fn from(error: std::io::Error) -> Self {
+        match Errno::from_raw(error.raw_os_error().unwrap_or(Errno::EINVAL as i32)) {
+            Errno::ENOENT => Self::NotFound,
+            Errno::EACCES | Errno::EPERM => Self::NotPermitted,
+            Errno::ENOEXEC => Self::NotRunnable,
+            errno => Self::SystemRefused(ErrorNumber(i64::from(errno as i32))),
+        }
+    }
+}
+
+impl From<ExitStatus> for Ending {
+    fn from(status: ExitStatus) -> Self {
+        match status.signal() {
+            Some(signal) => Self::Signaled(SignalNumber(i64::from(signal))),
+            None => Self::Exited(ExitCode(i64::from(status.code().unwrap_or_default()))),
         }
     }
 }
@@ -136,21 +115,18 @@ struct Limits {
 }
 
 trait Bounding {
-    /// The limits of a call beginning now: `None` when the timeout is not
-    /// positive or reaches past what the clock can name.
-    fn limits(&self) -> Option<Limits>;
+    /// The limits of a call beginning now. No time at all, or less, is past
+    /// as the call begins.
+    fn limits(&self) -> Limits;
 }
 
 impl Bounding for Timeout {
-    fn limits(&self) -> Option<Limits> {
-        let timeout = Duration::from_millis(u64::try_from(self.0).ok()?);
-        if timeout.is_zero() {
-            return None;
-        }
-        Some(Limits {
-            deadline: Instant::now().checked_add(timeout)?,
+    fn limits(&self) -> Limits {
+        let milliseconds = u32::try_from(self.0.0.max(0)).unwrap_or(u32::MAX);
+        Limits {
+            deadline: Instant::now() + Duration::from_millis(u64::from(milliseconds)),
             output: MAXIMUM_SIGNAL_BYTES,
-        })
+        }
     }
 }
 
@@ -182,11 +158,11 @@ impl Supplying for StandardInput {
 trait Unblocking {
     /// Sets the pipe's end to answer a read or a write at once, with what it
     /// holds or what it took.
-    fn unblocked(&self) -> Result<(), Unfinished>;
+    fn unblocked(&self) -> Result<(), Stopped>;
 }
 
 impl<End: AsFd> Unblocking for Option<End> {
-    fn unblocked(&self) -> Result<(), Unfinished> {
+    fn unblocked(&self) -> Result<(), Stopped> {
         let Some(end) = self else {
             return Ok(());
         };
@@ -208,11 +184,11 @@ trait Feeding {
     /// Writes as much of the text as the program takes now, and closes the
     /// writing end once the text is written whole or the program reads no
     /// more of it.
-    fn fed(&mut self) -> Result<(), Unfinished>;
+    fn fed(&mut self) -> Result<(), Stopped>;
 }
 
 impl Feeding for Feed<'_> {
-    fn fed(&mut self) -> Result<(), Unfinished> {
+    fn fed(&mut self) -> Result<(), Stopped> {
         let Some(writer) = &mut self.writer else {
             return Ok(());
         };
@@ -227,7 +203,7 @@ impl Feeding for Feed<'_> {
                 // and the rest is dropped. A Rust program ignores SIGPIPE,
                 // so such a write is this error and no signal.
                 Err(error) if error.kind() == ErrorKind::BrokenPipe => break,
-                Err(error) => return Err(Unfinished::Pipe(error)),
+                Err(_) => return Err(Stopped::Lost),
             }
         }
         // Closing the writing end is the text's end, as the program reads it.
@@ -246,11 +222,14 @@ struct Pipe<Reader> {
 trait Draining {
     /// Keeps everything the pipe holds now, while that stays within `room`
     /// bytes, and closes the reading end at the pipe's end.
-    fn drained(&mut self, room: usize) -> Result<(), Unfinished>;
+    fn drained(&mut self, room: usize) -> Result<(), Stopped>;
+
+    /// What was kept, as text: a byte that is none stands as a replacement.
+    fn text(&self) -> String;
 }
 
 impl<Reader: Read + AsFd> Draining for Pipe<Reader> {
-    fn drained(&mut self, room: usize) -> Result<(), Unfinished> {
+    fn drained(&mut self, room: usize) -> Result<(), Stopped> {
         let Some(reader) = &mut self.reader else {
             return Ok(());
         };
@@ -260,7 +239,7 @@ impl<Reader: Read + AsFd> Draining for Pipe<Reader> {
         let held = self.kept.len();
         let read = reader.by_ref().take(within).read_to_end(&mut self.kept);
         if self.kept.len() - held > room {
-            return Err(Unfinished::OutputLimit);
+            return Err(Stopped::OutputTooLarge);
         }
         match read {
             Ok(_) => {
@@ -268,15 +247,19 @@ impl<Reader: Read + AsFd> Draining for Pipe<Reader> {
                 Ok(())
             }
             Err(error) if error.kind() == ErrorKind::WouldBlock => Ok(()),
-            Err(error) => Err(Unfinished::Pipe(error)),
+            Err(_) => Err(Stopped::Lost),
         }
+    }
+
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.kept).into_owned()
     }
 }
 
-/// A pipe's own error, as the call's.
-impl From<Errno> for Unfinished {
-    fn from(errno: Errno) -> Self {
-        Self::Pipe(errno.into())
+/// A pipe or an end the system would not follow.
+impl From<Errno> for Stopped {
+    fn from(_: Errno) -> Self {
+        Self::Lost
     }
 }
 
@@ -293,12 +276,12 @@ struct Running<'text> {
 trait Collecting: Sized {
     /// Waits the program out and hands back what it returned. A program that
     /// returns nothing is killed with its whole group and reaped first.
-    fn collected(self) -> Result<Returned, Unfinished>;
+    fn collected(self) -> Result<ProcessReturn, Stopped>;
 
     /// Feeds the program its text and keeps what both pipes write until the
     /// program has ended and both have closed, waiting on each event in turn.
     /// Text the program has not taken by then is dropped.
-    fn collect(&mut self) -> Result<Returned, Unfinished>;
+    fn collect(&mut self) -> Result<ProcessReturn, Stopped>;
 
     /// The bytes still to keep before both pipes together reach the limit.
     fn room(&self) -> usize;
@@ -307,14 +290,14 @@ trait Collecting: Sized {
     /// by the program, an open pipe with something to read or closed, or the
     /// program's end, `ended`, while it has not `exited`. The deadline
     /// reached is the error.
-    fn awaited(&self, ended: &OwnedFd, exited: bool) -> Result<(), Unfinished>;
+    fn awaited(&self, ended: &OwnedFd, exited: bool) -> Result<(), Stopped>;
 
     /// Kills the program's whole group and reaps the program.
     fn terminate(&mut self);
 }
 
 impl Collecting for Running<'_> {
-    fn collected(mut self) -> Result<Returned, Unfinished> {
+    fn collected(mut self) -> Result<ProcessReturn, Stopped> {
         let collected = self.collect();
         if collected.is_err() {
             self.terminate();
@@ -322,12 +305,12 @@ impl Collecting for Running<'_> {
         collected
     }
 
-    fn collect(&mut self) -> Result<Returned, Unfinished> {
+    fn collect(&mut self) -> Result<ProcessReturn, Stopped> {
         let ended = rustix::process::pidfd_open(
             rustix::process::Pid::from_child(&self.child),
             rustix::process::PidfdFlags::empty(),
         )
-        .map_err(|errno| Unfinished::Wait(errno.into()))?;
+        .map_err(|_| Stopped::Lost)?;
         self.input.writer.unblocked()?;
         self.stdout.reader.unblocked()?;
         self.stderr.reader.unblocked()?;
@@ -339,16 +322,16 @@ impl Collecting for Running<'_> {
             let room = self.room();
             self.stderr.drained(room)?;
             if exited.is_none() {
-                exited = self.child.try_wait().map_err(Unfinished::Wait)?;
+                exited = self.child.try_wait().map_err(|_| Stopped::Lost)?;
             }
             if let Some(status) = exited
                 && self.stdout.reader.is_none()
                 && self.stderr.reader.is_none()
             {
-                return Ok(Returned {
-                    status,
-                    stdout: std::mem::take(&mut self.stdout.kept),
-                    stderr: std::mem::take(&mut self.stderr.kept),
+                return Ok(ProcessReturn {
+                    ending: status.into(),
+                    standard_output: StandardOutput(self.stdout.text()),
+                    standard_error: StandardError(self.stderr.text()),
                 });
             }
             self.awaited(&ended, exited.is_some())?;
@@ -362,13 +345,13 @@ impl Collecting for Running<'_> {
             .saturating_sub(self.stderr.kept.len())
     }
 
-    fn awaited(&self, ended: &OwnedFd, exited: bool) -> Result<(), Unfinished> {
+    fn awaited(&self, ended: &OwnedFd, exited: bool) -> Result<(), Stopped> {
         let remaining = self
             .limits
             .deadline
             .saturating_duration_since(Instant::now());
         if remaining.is_zero() {
-            return Err(Unfinished::Deadline);
+            return Err(Stopped::TimedOut);
         }
         let mut watched = Vec::with_capacity(4);
         if let Some(writer) = &self.input.writer {
