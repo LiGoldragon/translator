@@ -261,13 +261,13 @@ rec {
       };
       "datom-codec" = rec {
         crateName = "datom-codec";
-        version = "0.42.0";
+        version = "0.43.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/datom-codec";
-          rev = "17a49247e06c377cf49a6079fa5472f131947d89";
-          sha256 = "0rm8kin3283yiz52zksb5kkawsr6rdzpacp836kh6mbaqfwgl6cg";
+          rev = "af2c61709a13ed0d6b1b708ad7ac230918fb415b";
+          sha256 = "1rr9d2351f8rzmyr93xqygdvx6zy4p6wp50zv389bchw76mrb3bq";
         };
         libName = "datom_codec";
         dependencies = [
@@ -295,13 +295,13 @@ rec {
       };
       "datom-codec-derive" = rec {
         crateName = "datom-codec-derive";
-        version = "0.35.0";
+        version = "0.36.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/datom-codec";
-          rev = "17a49247e06c377cf49a6079fa5472f131947d89";
-          sha256 = "0rm8kin3283yiz52zksb5kkawsr6rdzpacp836kh6mbaqfwgl6cg";
+          rev = "af2c61709a13ed0d6b1b708ad7ac230918fb415b";
+          sha256 = "1rr9d2351f8rzmyr93xqygdvx6zy4p6wp50zv389bchw76mrb3bq";
         };
         procMacro = true;
         libName = "datom_codec_derive";
@@ -372,14 +372,14 @@ rec {
       };
       "ethos-zero" = rec {
         crateName = "ethos-zero";
-        version = "53.0.0";
+        version = "54.0.0";
         edition = "2024";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/ethos-zero";
-          rev = "892d067224f7cc98e5708dd3ff5e94ce96c8ac3f";
-          sha256 = "1gf3zajqj14bwmb0insck8c8lxkfzcbh69v5ljhn3hn957sxg66h";
+          rev = "75fa8a10689914efbead641e12c85e787e719a79";
+          sha256 = "0cb64m03zm87hr1gnkhpdrhsssv0pi4xgdvk6mymf60bncvvmi8n";
         };
         libName = "ethos_zero";
         dependencies = [
@@ -884,13 +884,13 @@ rec {
       };
       "nexus" = rec {
         crateName = "nexus";
-        version = "0.20.0";
+        version = "0.21.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "66c0b024c011bed001f2e3a5fe0660fc5f6a4374";
-          sha256 = "17q821pydxb3yka7nih2337ff05yci1d19y1ysa5vi065v0ia4rw";
+          rev = "ee666a19cf9897391101625e2974cb51cc4938f5";
+          sha256 = "1nihvwna006v0n5camrz6pfw21lqhjmjn53hxg9k9kbsybdr7v89";
         };
         dependencies = [
           {
@@ -940,13 +940,13 @@ rec {
       };
       "nexus-exchange" = rec {
         crateName = "nexus-exchange";
-        version = "0.14.0";
+        version = "0.15.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "66c0b024c011bed001f2e3a5fe0660fc5f6a4374";
-          sha256 = "17q821pydxb3yka7nih2337ff05yci1d19y1ysa5vi065v0ia4rw";
+          rev = "ee666a19cf9897391101625e2974cb51cc4938f5";
+          sha256 = "1nihvwna006v0n5camrz6pfw21lqhjmjn53hxg9k9kbsybdr7v89";
         };
         libName = "nexus_exchange";
         dependencies = [
@@ -986,13 +986,13 @@ rec {
       };
       "nexus-querying" = rec {
         crateName = "nexus-querying";
-        version = "0.13.0";
+        version = "0.14.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "66c0b024c011bed001f2e3a5fe0660fc5f6a4374";
-          sha256 = "17q821pydxb3yka7nih2337ff05yci1d19y1ysa5vi065v0ia4rw";
+          rev = "ee666a19cf9897391101625e2974cb51cc4938f5";
+          sha256 = "1nihvwna006v0n5camrz6pfw21lqhjmjn53hxg9k9kbsybdr7v89";
         };
         libName = "nexus_querying";
         dependencies = [
@@ -1016,13 +1016,13 @@ rec {
       };
       "nexus-serving" = rec {
         crateName = "nexus-serving";
-        version = "0.14.0";
+        version = "0.15.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/nexus";
-          rev = "66c0b024c011bed001f2e3a5fe0660fc5f6a4374";
-          sha256 = "17q821pydxb3yka7nih2337ff05yci1d19y1ysa5vi065v0ia4rw";
+          rev = "ee666a19cf9897391101625e2974cb51cc4938f5";
+          sha256 = "1nihvwna006v0n5camrz6pfw21lqhjmjn53hxg9k9kbsybdr7v89";
         };
         libName = "nexus_serving";
         dependencies = [
@@ -1230,13 +1230,13 @@ rec {
       };
       "protos" = rec {
         crateName = "protos";
-        version = "0.37.0";
+        version = "0.38.0";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/protos";
-          rev = "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3";
-          sha256 = "0cdzr3dnm2d98scy3ycqqaschagxfh50gdzjn7yb6wvm4nldg2y0";
+          rev = "ad0264ba8929758e43fd0be1cf2d79a893326d4a";
+          sha256 = "1m3yb9v9s8czcds7z2l2ya9rbb6y3s8wc5afchy438g8g3rc37vw";
         };
         dependencies = [
           {
@@ -1623,14 +1623,14 @@ rec {
       };
       "signal" = rec {
         crateName = "signal";
-        version = "19.0.0";
+        version = "20.0.0";
         edition = "2024";
         links = "signal";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/signal";
-          rev = "c238f37cb9a507b67096894a98e4ca80e387187a";
-          sha256 = "0xnkrrlfapn9a6hqvm37w8ih2cmr8czm99696c66n0fna3zxzqjn";
+          rev = "96e32521f36ea84992d21f12369a21605502f339";
+          sha256 = "0ri3b87qdwk9jy637i58dbka4dprkshphsa3p0byh3r6ywa4rb69";
         };
         dependencies = [
           {
@@ -2099,7 +2099,7 @@ rec {
       };
       "translator" = rec {
         crateName = "translator";
-        version = "0.15.1";
+        version = "0.16.0";
         edition = "2021";
         crateBin = [
           {
@@ -2158,7 +2158,7 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.11.0";
+        version = "0.12.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
@@ -2204,7 +2204,7 @@ rec {
       };
       "translator-contract" = rec {
         crateName = "translator-contract";
-        version = "0.8.0";
+        version = "0.9.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/contract; };
         libName = "translator_contract";
@@ -2256,7 +2256,7 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.17.0";
+        version = "0.18.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";

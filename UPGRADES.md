@@ -1,11 +1,13 @@
 # Upgrades
 
-## translator-client 0.11.0, translator-contract 0.8.0, translator-serving 0.17.0
+## translator-client 0.12.0, translator-contract 0.9.0, translator-serving 0.18.0
 
-The whole workspace takes Nexus 0.20.0 and Signal 19.0.0. The
-root Translator 0.15.0 pin used by Nexus and its clients is `d42370a`;
-use that same root with these child crates so they share one Cargo
-identity. The root commit is retained by the main merge.
+The whole workspace takes Nexus 0.21.0 (`ee666a1`) and Signal 20.0.0.
+Breaking in Rust under `datom`: repin with Protos 0.38.0 and
+Datom Codec 0.43.0. The root Translator 0.16.0 pin used by Nexus and
+its clients is `a14353a`; use that same root with these child crates
+so they share one Cargo identity. The main merge retains this pin and
+its predecessor `d42370a`.
 
 Connections use Signal’s `Greeting`. `NexusCalling` now requires
 `Greeting` instead of `Contracted`: a hand-written call implements
@@ -21,9 +23,9 @@ Regenerate and repin signals and clients together for the new digests:
 | client | -4003953007523629041 | -3258680826467262622 |
 | serving | -4354506668463199141 | 1320995526477254914 |
 
-## translator 0.15.1 — canonical Datom and type-named variants
+## translator 0.16.0 — canonical Datom and type-named variants
 
-The root uses Signal 19 and Datom Codec 0.42.0. `Principal` now writes
+The root uses Signal 20, Protos 0.38.0 and Datom Codec 0.43.0. `Principal` now writes
 `UserId` and `PeerId` in place of `Login` and `Peer`. The compiler
 `nexus-configure` answers `SignalFile` or `PlaceFileRefusal` in place of
 `Compiled` or `Refused`. These names change in Rust and Datom, not
