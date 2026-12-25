@@ -111,7 +111,7 @@ carries them and a translator writes each emission's own way of being
 emitted and nothing else. It is light, since the Nexus links it too: it takes
 nothing from this crate, and its traits are all declared in its Ethos. An
 emission bears `Emittable`, `emit(&self) -> Result<Outcome, Unobserved>`:
-its own outcome, or how it went unobserved (`Rejected.Unadmitted` when its
+its own outcome, or how it went unobserved (`Rejection.Unadmitted` when its
 program could not be run, `Unanswered` when its return could not be read);
 the serving answers a rejection as `Failed` and leaves an unanswered emission
 unanswered, so the Nexus reads the same `Unobserved`. It takes no
@@ -128,10 +128,10 @@ program and the timeout in its own emission, and the translator makes the
 call of them. A call ends in one of nine ways, its `ProcessCallEnd`:
 `Unstarted`, `NotFound`, `NotPermitted`, `NotRunnable` or `SystemRefused`,
 where nothing was done; `Stopped`, `TimedOut`, `OutputTooLarge` or `Lost`,
-where something may have been; or a `ProcessReturn`, its `Ending` `Exited`
+where something may have been; or a `ProcessReturn`, its `Ending` `ExitCode`
 or `Signaled`, with what both pipes wrote. Under the `process` feature,
 which a translator turns on, a `ProcessCall` is `Emittable`: its outcome is
-the `ProcessReturn`, `Rejected.Unadmitted` when it was `Unstarted` and
+the `ProcessReturn`, `Rejection.Unadmitted` when it was `Unstarted` and
 `Unanswered` when it was `Stopped`. `ProcessCall::called` runs the program as
 a process group of its own, waits on its input, its pipes, its end and the
 deadline, and answers its `ProcessCallEnd`; a stopped program is killed with

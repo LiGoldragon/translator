@@ -7,10 +7,19 @@ root Translator 0.15.0 pin used by Nexus and its clients is `d42370a`;
 use that same root with these child crates so they share one Cargo
 identity. The root commit is retained by the main merge.
 
-Connections use Signal’s `Greeting`. A process that exits now reports
-`Ending::ExitCode`, not `Ending::Exited`; the exit code and archive shape
-are unchanged. Signals and clients must be regenerated and repinned
-together.
+Connections use Signal’s `Greeting`. `NexusCalling` now requires
+`Greeting` instead of `Contracted`: a hand-written call implements
+`Greeting`, with `GREETING` set to the digest its peer expects.
+A process that exits now reports `Ending::ExitCode`, not
+`Ending::Exited`; the exit code and archive shape are unchanged.
+
+Regenerate and repin signals and clients together for the new digests:
+
+| Namespace | Previous digest | New digest |
+|---|---:|---:|
+| contract | 4511482525365115472 | 4794591960714806809 |
+| client | -4003953007523629041 | -3258680826467262622 |
+| serving | -4354506668463199141 | 1320995526477254914 |
 
 ## translator 0.15.1 — canonical Datom and type-named variants
 
