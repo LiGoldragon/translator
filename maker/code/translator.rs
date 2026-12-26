@@ -60,7 +60,7 @@ pub struct GeneratorCall {
 pub enum GeneratorCallEnd {
     Untuned,
     Generated,
-    Rejected,
+    Rejected(translator_contract::StandardOutput),
     Unread(translator_contract::ProcessCallEnd),
 }
 #[rustfmt::skip]
@@ -70,6 +70,6 @@ const _: () = {
 };
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(1536266162739774505i64),
+    ::signal::ContractDigest(-6569381478828162237i64),
     &[super::maker::DIGEST, ::translator_contract::DIGEST],
 );

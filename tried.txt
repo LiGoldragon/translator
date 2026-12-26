@@ -51,7 +51,8 @@ maker 'Make.{ maker ../../maker/design }'
 Untuned
 Unread.Unstarted.NotFound
 Generated
-Rejected
+Rejected.«Rejected.{ refused/design/refused.ethos { 2 1 } StructuralError.{ { 9 9 } Unexpected.«}» } }
+»
 Generated
 Generated
 Generated

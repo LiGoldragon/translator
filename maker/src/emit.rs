@@ -36,7 +36,7 @@ impl Emittable for Emission {
         eprintln!("{}", end.word());
         match end {
             GeneratorCallEnd::Generated => Ok(Outcome::Generation(Generation::CodeDirectory(code))),
-            GeneratorCallEnd::Rejected => Ok(Outcome::Generation(Generation::Unmade(
+            GeneratorCallEnd::Rejected(_) => Ok(Outcome::Generation(Generation::Unmade(
                 Unmade::DesignRefused,
             ))),
             GeneratorCallEnd::Untuned | GeneratorCallEnd::Unread(ProcessCallEnd::Unstarted(_)) => {
@@ -90,7 +90,9 @@ impl ProcessCallable for GeneratorCall {
                 ending: Ending::ExitCode(ExitCode(1)),
                 standard_output,
                 ..
-            }) if standard_output.0.starts_with("Rejected.") => GeneratorCallEnd::Rejected,
+            }) if standard_output.0.starts_with("Rejected.") => {
+                GeneratorCallEnd::Rejected(standard_output)
+            }
             end => GeneratorCallEnd::Unread(end),
         }
     }

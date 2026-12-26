@@ -1,13 +1,13 @@
 ; The translator's own: what its tuning socket sets, and its call to the generator.
 Library
 [ maker:[ CodeDirectory ]
-  :translator_contract:[ Program ProcessCallable ProcessCallEnd ] ]
+  :translator_contract:[ Program ProcessCallable ProcessCallEnd StandardOutput ] ]
 [ Programs.{ Generator.Option<Program> }
   GeneratorCall.{ ⟦DesignFile.String⟧ CodeDirectory }
   GeneratorCallEnd.[
     Untuned                      ; no generator is set
     Generated                    ; 0
-    Rejected                     ; 1, and it says so
+    Rejected.StandardOutput      ; 1, and it says so, and why
     Unread.ProcessCallEnd ] ]    ; any other
 []
 [ GeneratorCall.[ ProcessCallable ] ]
