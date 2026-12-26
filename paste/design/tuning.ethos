@@ -1,0 +1,12 @@
+Signal
+[ :translator:[ Executable OutputLimit TextBudget ] calls:[ PasteCall PasteCallEnd ] ]
+[ Tune.Setting
+  Read
+  Try.PasteCall ]
+[ Tuned.Setting
+  Tuning
+  Tried.PasteCallEnd
+  Unkept ]                         ; the translator's Matrix could not keep it
+[ PasteProgram.Executable
+  Setting.[ PasteProgram OutputLimit TextBudget ]
+  Tuning.{ Option<PasteProgram> OutputLimit TextBudget } ]

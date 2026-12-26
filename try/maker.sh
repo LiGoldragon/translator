@@ -3,38 +3,11 @@
 #   sh try/maker.sh <place>
 # Each call is printed, then what it answered. A call that answered something
 # else than the line written here says so, and the trial ends with 1.
-set -u
-root=$(cd "$(dirname "$0")/.." && pwd)
-bin=$root/target/debug
-mkdir -p "$1" && cd "$1" || exit 2
-place=$(pwd)
-rm -rf ./*.sock ./*.signal design code refused stand-in
+. "$(dirname "$0")/trial.sh"
+rm -rf design code refused
 cp -r "$root/maker/design" design
-mkdir refused stand-in
+mkdir refused
 printf 'Library\n[]\n[ Lone.[ Variant ] ]\n[]\n[]\n' > refused/refused.ethos
-failed=0
-
-# call <the answer expected> <program> <datom>
-call() {
-  printf "\n\$ %s '%s'\n" "$2" "$3"
-  answer=$("$bin/$2" "$3" 2>&1)
-  printf '%s\n' "$answer"
-  [ "$answer" = "$1" ] || { printf '  EXPECTED %s\n' "$1"; failed=1; }
-}
-# shown <program> <datom>: a call whose answer is only shown
-shown() {
-  printf "\n\$ %s '%s'\n" "$1" "$2"
-  "$bin/$1" "$2" 2>&1
-}
-stand_in() {
-  printf '#!/bin/sh\n%s\n' "$2" > "stand-in/$1"
-  chmod +x "stand-in/$1"
-}
-started() {
-  for socket in "$@"; do
-    until [ -S "$socket" ]; do sleep 0.1; done
-  done
-}
 
 printf '== a Nexus with no Matrix compiled does not start\n'
 "$bin/maker-nexus"; printf 'exit %s\n' "$?"
@@ -109,5 +82,4 @@ printf '\n== the Nexus gone: the translator says so\n'
 kill $nexus; wait $nexus 2>/dev/null
 call 'Unreached' maker "Make.{ maker $place/design }"
 
-printf '\n== %s\n' "$([ $failed = 0 ] && echo 'every call answered as written' || echo 'SOME CALL ANSWERED OTHERWISE')"
-exit $failed
+ended

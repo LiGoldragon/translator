@@ -1,0 +1,19 @@
+Library
+[ :translator:[ ProcessCallable Text Timeout ExitCode StandardError Unstarted Stopped ProcessSignal ] ]
+[ PasteCall.{ Text Timeout }       ; the text whole, on the standard input
+  PasteExit.[
+    Delivered                      ; 0
+    WrongArguments                 ; 2
+    NoFocusedWindow                ; 3
+    FocusUnknown                   ; 4
+    FocusMoved                     ; 5
+    FailedTool.{ ExitCode StandardError } ]    ; any other
+  PasteCallEnd.[
+    Untuned                        ; no paste program is set
+    Unstarted
+    Stopped
+    TextNotTakenWhole              ; and it ended with 0
+    PasteExit
+    ProcessSignal ] ]
+[]
+[ PasteCall.[ ProcessCallable ] ]

@@ -1,0 +1,44 @@
+[package]
+name = "listener-paste"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/LiGoldragon/translator"
+description = "The paste of the Listener: a call of its own type, the emission that asks for it, and the translator that runs it."
+publish = false
+
+[features]
+default = []
+# The translator's end and the text. A Nexus takes the emission without it.
+datom = ["dep:datom-codec", "dep:protos", "translator/datom", "nexus/datom"]
+
+[dependencies]
+translator = { path = "../translator" }
+signal.workspace = true
+nexus.workspace = true
+rkyv.workspace = true
+datom-codec = { workspace = true, optional = true }
+protos = { workspace = true, optional = true }
+
+[[bin]]
+name = "listener-translator"
+path = "src/bin/listener-translator.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "listener-tuning"
+path = "src/bin/listener-tuning.rs"
+
+[[bin]]
+name = "listener-translator-matrix"
+path = "src/bin/listener-translator-matrix.rs"
+required-features = ["datom"]
+
+[[test]]
+name = "emission"
+path = "tests/emission.rs"
+required-features = ["datom"]
+
+[lints]
+workspace = true

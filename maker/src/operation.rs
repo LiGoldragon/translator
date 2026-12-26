@@ -58,7 +58,7 @@ impl meta::Answering for Maker {
     fn configure(&self, setting: &meta::Setting) -> Result<meta::Setting, meta::Output> {
         let mut matrix = self.remembered();
         match setting {
-            meta::Setting::MakingsKept(kept) => matrix.makings_kept = kept.clone(),
+            meta::Setting::MakingsKept(kept) => matrix.makings_kept = *kept,
             meta::Setting::GenerateTimeout(timeout) => matrix.generate_timeout = timeout.clone(),
         }
         match matrix.keep() {

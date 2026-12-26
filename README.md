@@ -12,7 +12,7 @@ makes a Nexus, and **the paste of the Listener**.
 | `maker/` | the Nexus `maker-nexus`, its translator `maker-translator`, the CLIs `maker`, `maker-meta`, `maker-tuning`, and the two compilers of a Matrix |
 | `paste/` | the paste of the Listener as a call of its own type, and the translator that runs it |
 | `generator/` | the program maker's translator calls: Ethos in a design directory, Rust in the code directory beside it |
-| `*/design/` | the Ethos of each | 
+| `*/design/` | the Ethos of each |
 | `*/code/` | the Rust the generator made of it, kept as made |
 | `try/` | the trials |
 
@@ -51,11 +51,11 @@ On the builder, in a clone of its own, never where a system runs:
 
 ```sh
 cargo build -j 8 -p generator
-cargo build -j 8 -p maker -p paste --features maker/datom,paste/datom
+cargo build -j 8 -p maker -p listener-paste --features maker/datom,listener-paste/datom
 cargo build -j 8 -p maker --bin maker-nexus      # the Nexus, without text
 sh try/maker.sh place-maker
 sh try/paste.sh place-paste
-cargo test -j 8 -p paste --features datom
+cargo test -j 8 -p listener-paste --features datom
 ```
 
 Each trial prints every call and what it answered, and ends with 1 if one

@@ -1,5 +1,5 @@
 [workspace]
-members = ["generator", "translator", "maker"]
+members = ["generator", "translator", "maker", "paste"]
 resolver = "3"
 
 [workspace.dependencies]

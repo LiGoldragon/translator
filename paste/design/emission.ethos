@@ -1,0 +1,15 @@
+Emission
+[ :translator:[ Text Timeout Unstarted Stopped ProcessSignal ] ]
+[ Paste.{ Text Timeout } ]         ; no program is named: the translator holds it
+[ Pasting.[ Pasted Unpasted ] ]
+[ Unpasted.[                       ; every end by its name, and no number
+    WrongArguments
+    NoFocusedWindow                ; nothing was sent
+    FocusUnknown                   ; nothing was sent
+    FocusMoved                     ; nothing was sent
+    FailedTool
+    TextNotTakenWhole
+    Untuned
+    Unstarted
+    Stopped
+    ProcessSignal ] ]
