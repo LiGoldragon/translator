@@ -67,7 +67,7 @@ cat maker-translator.said
 cd ../paste
 echo '# the paste'
 echo '{ None }' > programs.datom
-"$bin/paste-translator" compile
+"$bin/paste-compile"
 paste 'Paste.{ hello 1000 }'
 up paste-translator translator
 paste 'Paste.{ hello 1000 }'

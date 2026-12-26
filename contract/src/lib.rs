@@ -9,7 +9,9 @@ mod contract;
 pub use contract::*;
 
 use nexus::Unobserved;
-use signal::{ByteViewable, FrameCapacity, FrameReading, FrameWriting, Restorable, Signal, Signalizable};
+use signal::{
+    ByteViewable, FrameCapacity, FrameReading, FrameWriting, Restorable, Signal, Signalizable,
+};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -26,15 +28,20 @@ pub trait Speaking {
 impl<S: Read + Write> Speaking for S {
     fn say(&mut self, said: &impl Signalizable) -> io::Result<()> {
         let signal = said.signalize().map_err(io::Error::other)?;
-        self.write_frame(&signal, FrameCapacity::default()).map_err(io::Error::other)
+        self.write_frame(&signal, FrameCapacity::default())
+            .map_err(io::Error::other)
     }
 
     fn hear<T>(&mut self) -> io::Result<T>
     where
         Signal<T>: Restorable<T>,
     {
-        let body = self.read_frame(FrameCapacity::default()).map_err(io::Error::other)?;
-        Signal::from(body.bytes().to_vec()).restore().map_err(io::Error::other)
+        let body = self
+            .read_frame(FrameCapacity::default())
+            .map_err(io::Error::other)?;
+        Signal::from(body.bytes().to_vec())
+            .restore()
+            .map_err(io::Error::other)
     }
 }
 
@@ -62,7 +69,10 @@ impl Dialing for Socket {
         Signal<O>: Restorable<O>,
     {
         let mut stream = UnixStream::connect(self.0).map_err(|_| Unobserved::Unsubmitted)?;
-        stream.say(said).and_then(|()| stream.hear()).map_err(|_| Unobserved::Unanswered)
+        stream
+            .say(said)
+            .and_then(|()| stream.hear())
+            .map_err(|_| Unobserved::Unanswered)
     }
 }
 
@@ -111,7 +121,9 @@ impl Resting for Archive {
     where
         Signal<T>: Restorable<T>,
     {
-        Signal::from(fs::read(self.0)?).restore().map_err(io::Error::other)
+        Signal::from(fs::read(self.0)?)
+            .restore()
+            .map_err(io::Error::other)
     }
 
     fn write(&self, held: &impl Signalizable) -> io::Result<()> {

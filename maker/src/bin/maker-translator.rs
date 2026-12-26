@@ -5,7 +5,9 @@ use maker::translator::Programs;
 use maker::{maker as public, meta};
 use std::io;
 use translator::Translating;
-use translator_contract::{NEXUS, NEXUS_META, PROGRAMS, Resting, Serving, TRANSLATOR, TRANSLATOR_META, TUNING};
+use translator_contract::{
+    NEXUS, NEXUS_META, PROGRAMS, Resting, Serving, TRANSLATOR, TRANSLATOR_META, TUNING,
+};
 
 fn main() -> io::Result<()> {
     PROGRAMS.read::<Programs>()?;

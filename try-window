@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# try-window <listener-paste> <niri> <sway> <foot> <mesa>: the paste, into a window of a Niri of its own, drawn nowhere.
+set -u
+bin=${CARGO_TARGET_DIR:-$PWD/target}/debug paste=$1 niri=$2 sway=$3 foot=$4 mesa=$5
+rm -rf place/window && mkdir -p place/window && cd place/window
+export XDG_RUNTIME_DIR=$PWD DBUS_SESSION_BUS_ADDRESS=unix:path=$PWD/none LIBGL_ALWAYS_SOFTWARE=1
+export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa/share/glvnd/egl_vendor.d/50_mesa.json LIBGL_DRIVERS_PATH=$mesa/lib/dri
+unset DISPLAY WAYLAND_DISPLAY
+trap 'kill $(jobs -p) 2> /dev/null' EXIT
+until_() { for _ in $(seq 100); do "$@" && return; sleep 0.1; done; echo "never: $*"; exit 1; }
+
+touch sway.config niri.config
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman "$sway" -c sway.config > sway.said 2>&1 &
+until_ [ -S wayland-1 ]
+WAYLAND_DISPLAY=wayland-1 "$niri" -c niri.config > niri.said 2>&1 &
+until_ [ -S wayland-2 ]
+export WAYLAND_DISPLAY=wayland-2 NIRI_SOCKET=$(echo "$PWD"/niri.*.sock)
+
+echo "{ Some.{ $paste [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }" > programs.datom
+"$bin/paste-compile"
+"$bin/paste-translator" &
+until_ [ -S translator ]
+echo '# no window'
+"$bin/paste-emit" 'Paste.{ hello 5000 }'
+echo '# a window, and in it a terminal that keeps what it is given'
+"$foot" sh -c 'cat > pasted' 2> foot.said &
+until_ [ -e pasted ]; sleep 0.5
+"$bin/paste-emit" 'Paste.{ «hello from the translator, ça va
+» 5000 }'
+until_ [ -s pasted ]; cat pasted

@@ -7,7 +7,9 @@ use maker::meta::{self, Answerable as _, MakingsKept};
 use nexus::Unobserved;
 use std::io;
 use std::sync::{Arc, Mutex};
-use translator_contract::{Dialing, MATRIX, NEXUS, NEXUS_META, Resting, Serving, Speaking, TRANSLATOR};
+use translator_contract::{
+    Dialing, MATRIX, NEXUS, NEXUS_META, Resting, Serving, Speaking, TRANSLATOR,
+};
 
 struct Nexus(Mutex<Maker>);
 
@@ -54,7 +56,8 @@ impl maker::maker::Answering for Nexus {
 
 impl meta::Answering for Nexus {
     fn configure(&self, kept: &MakingsKept) -> Result<(), meta::Output> {
-        self.hold(|maker| maker.makings_kept = *kept).map_err(|_| meta::Output::Unkept)
+        self.hold(|maker| maker.makings_kept = *kept)
+            .map_err(|_| meta::Output::Unkept)
     }
 }
 

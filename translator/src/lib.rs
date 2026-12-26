@@ -5,7 +5,9 @@ mod call;
 
 pub use call::Calling;
 
-use datom_codec::{Actualizing, Branchable, Budget, Composing, Datomizable, Error, Path, Potential};
+use datom_codec::{
+    Actualizing, Branchable, Budget, Composing, Datomizable, Error, Path, Potential,
+};
 use protos::{Compactable, Protosizable, ReaderBudget};
 use signal::{Restorable, Signal, Signalizable};
 use std::fs::{self, File};
@@ -75,7 +77,9 @@ impl Translating for UnixStream {
         let mut text = String::new();
         self.read_to_string(&mut text)?;
         let answer = match I::read(&text) {
-            Ok(input) => nexus.ask::<O>(&input).map_or_else(|unobserved| unobserved.word(), |output| output.word()),
+            Ok(input) => nexus
+                .ask::<O>(&input)
+                .map_or_else(|unobserved| unobserved.word(), |output| output.word()),
             Err(error) => error.word(),
         };
         self.write_all(answer.as_bytes())
@@ -112,7 +116,8 @@ pub trait Compiling {
 
 impl Compiling for Archive {
     fn compile<T: Worded + Signalizable>(&self, datom: &str) -> io::Result<()> {
-        let held = T::read(&fs::read_to_string(datom)?).map_err(|error| io::Error::other(error.word()))?;
+        let held =
+            T::read(&fs::read_to_string(datom)?).map_err(|error| io::Error::other(error.word()))?;
         File::create_new(self.0)?;
         self.write(&held)
     }

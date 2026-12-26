@@ -7,8 +7,16 @@ use translator::Worded;
 use translator_contract::{Dialing, TRANSLATOR};
 
 fn main() -> io::Result<()> {
-    let datom = std::env::args().nth(1).ok_or_else(|| io::Error::other("paste-emit <emission>"))?;
+    let datom = std::env::args()
+        .nth(1)
+        .ok_or_else(|| io::Error::other("paste-emit <emission>"))?;
     let emission = Emission::read(&datom).map_err(|error| io::Error::other(error.word()))?;
-    println!("{}", TRANSLATOR.ask::<Result<Outcome, Unobserved>>(&emission).flatten().word());
+    println!(
+        "{}",
+        TRANSLATOR
+            .ask::<Result<Outcome, Unobserved>>(&emission)
+            .flatten()
+            .word()
+    );
     Ok(())
 }

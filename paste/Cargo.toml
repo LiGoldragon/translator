@@ -15,6 +15,10 @@ name = "paste-translator"
 required-features = ["datom"]
 
 [[bin]]
+name = "paste-compile"
+required-features = ["datom"]
+
+[[bin]]
 name = "paste-emit"
 required-features = ["datom"]
 

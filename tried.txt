@@ -100,7 +100,7 @@ paste-tune '{ Some.{ ./slow [] } }'
     { Some.{ ./slow [] } }
 paste-emit 'Paste.{ «hello, you» 1000 }'
     Ok.Pasting.Stopped.TimedOut
-3837709
+    nothing is left of it
 paste-tune '{ Some.{ ./leaves [] } }'
     { Some.{ ./leaves [] } }
 paste-emit 'Paste.{ «hello, you» 1000 }'

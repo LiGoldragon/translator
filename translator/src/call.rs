@@ -26,7 +26,10 @@ impl Calling for Program {
             Ok(running) => running,
             Err(error) => return ProcessCallEnd::Unstarted(error.named()),
         };
-        match running.end(timeout).and_then(|status| running.returned(status, input)) {
+        match running
+            .end(timeout)
+            .and_then(|status| running.returned(status, input))
+        {
             Ok(returned) => ProcessCallEnd::ProcessReturn(returned),
             Err(stopped) => ProcessCallEnd::Stopped(stopped),
         }
@@ -58,7 +61,12 @@ impl Run for Running {
             .stderr(error.try_clone()?)
             .process_group(0)
             .spawn()?;
-        Ok(Self { child, input, output, error })
+        Ok(Self {
+            child,
+            input,
+            output,
+            error,
+        })
     }
 
     fn end(&mut self, timeout: Option<Timeout>) -> Result<ExitStatus, Stopped> {
@@ -84,7 +92,11 @@ impl Run for Running {
         let read = self.input.stream_position().map_err(|_| Stopped::Lost)?;
         Ok(ProcessReturn {
             ending: status.named(),
-            input_taken: if read == input.len() as u64 { InputTaken::Whole } else { InputTaken::Partly },
+            input_taken: if read == input.len() as u64 {
+                InputTaken::Whole
+            } else {
+                InputTaken::Partly
+            },
             standard_output: StandardOutput(self.output.text().map_err(|_| Stopped::Lost)?),
             standard_error: StandardError(self.error.text().map_err(|_| Stopped::Lost)?),
         })

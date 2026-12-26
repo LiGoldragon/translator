@@ -7,7 +7,9 @@ use ::nexus::{Rejection, Unobserved};
 use ::translator::{Calling, Worded};
 use std::path::Path;
 use std::{fs, io};
-use translator_contract::{Emittable, Ending, ExitCode, PROGRAMS, ProcessCallEnd, ProcessCallable, ProcessReturn, Resting};
+use translator_contract::{
+    Emittable, Ending, ExitCode, PROGRAMS, ProcessCallEnd, ProcessCallable, ProcessReturn, Resting,
+};
 
 impl Emittable for Emission {
     type Outcome = Outcome;
@@ -16,14 +18,27 @@ impl Emittable for Emission {
         let Emission::Generate(design) = self;
         let files = design.files().unwrap_or_default();
         if files.is_empty() {
-            return Ok(Outcome::Generation(Generation::Unmade(Unmade::DesignNotFound)));
+            return Ok(Outcome::Generation(Generation::Unmade(
+                Unmade::DesignNotFound,
+            )));
         }
-        let code = CodeDirectory(Path::new(&design.0).with_file_name("code").display().to_string());
-        let end = GeneratorCall { design_file_vector: files, code_directory: code.clone() }.run();
+        let code = CodeDirectory(
+            Path::new(&design.0)
+                .with_file_name("code")
+                .display()
+                .to_string(),
+        );
+        let end = GeneratorCall {
+            design_file_vector: files,
+            code_directory: code.clone(),
+        }
+        .run();
         eprintln!("{}", end.word());
         match end {
             GeneratorCallEnd::Generated => Ok(Outcome::Generation(Generation::CodeDirectory(code))),
-            GeneratorCallEnd::Rejected => Ok(Outcome::Generation(Generation::Unmade(Unmade::DesignRefused))),
+            GeneratorCallEnd::Rejected => Ok(Outcome::Generation(Generation::Unmade(
+                Unmade::DesignRefused,
+            ))),
             GeneratorCallEnd::Untuned | GeneratorCallEnd::Unread(ProcessCallEnd::Unstarted(_)) => {
                 Err(Unobserved::Rejection(Rejection::Unadmitted))
             }
@@ -38,10 +53,18 @@ trait Designed {
 
 impl Designed for DesignDirectory {
     fn files(&self) -> io::Result<Vec<DesignFile>> {
-        let mut paths = fs::read_dir(&self.0)?.map(|entry| Ok(entry?.path())).collect::<io::Result<Vec<_>>>()?;
-        paths.retain(|path| path.extension().is_some_and(|extension| extension == "ethos"));
+        let mut paths = fs::read_dir(&self.0)?
+            .map(|entry| Ok(entry?.path()))
+            .collect::<io::Result<Vec<_>>>()?;
+        paths.retain(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "ethos")
+        });
         paths.sort();
-        Ok(paths.iter().map(|path| DesignFile(path.display().to_string())).collect())
+        Ok(paths
+            .iter()
+            .map(|path| DesignFile(path.display().to_string()))
+            .collect())
     }
 }
 
@@ -50,13 +73,19 @@ impl ProcessCallable for GeneratorCall {
     type End = GeneratorCallEnd;
 
     fn run(&self) -> GeneratorCallEnd {
-        let Some(generator) = PROGRAMS.read::<Programs>().expect("the programs").generator.0 else {
+        let Some(generator) = PROGRAMS
+            .read::<Programs>()
+            .expect("the programs")
+            .generator
+            .0
+        else {
             return GeneratorCallEnd::Untuned;
         };
         match generator.call(&[format!("Generate.{}", self.word())], "", None) {
-            ProcessCallEnd::ProcessReturn(ProcessReturn { ending: Ending::ExitCode(ExitCode(0)), .. }) => {
-                GeneratorCallEnd::Generated
-            }
+            ProcessCallEnd::ProcessReturn(ProcessReturn {
+                ending: Ending::ExitCode(ExitCode(0)),
+                ..
+            }) => GeneratorCallEnd::Generated,
             ProcessCallEnd::ProcessReturn(ProcessReturn {
                 ending: Ending::ExitCode(ExitCode(1)),
                 standard_output,
