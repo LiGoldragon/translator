@@ -1,8 +1,8 @@
 //! The Nexus: signal alone.
 
-use maker::maker::{Answerable as _, CodeDirectory, Input, Make, Output};
+use maker::maker::{CodeDirectory, Input, Made, Make, Output};
 use maker::maker::{Emission, Generate, Generation, Maker, Making, Outcome};
-use maker::maker_meta::{self as meta, Answerable as _, MakingsKept};
+use maker::maker_meta::{self as meta, Configure, MakingsKept};
 use maker::nexus::Unobserved;
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -31,7 +31,12 @@ impl Holding for Nexus {
     }
 }
 
-impl maker::maker::Answering for Nexus {
+trait Answering {
+    fn make(&self, make: &Make) -> Result<CodeDirectory, Output>;
+    fn configure(&self, kept: &MakingsKept) -> Result<(), meta::Output>;
+}
+
+impl Answering for Nexus {
     fn make(&self, make: &Make) -> Result<CodeDirectory, Output> {
         let emission = Emission::Generate(Generate(make.design_directory.clone()));
         let Outcome::Generation(generation) = TRANSLATOR
@@ -51,9 +56,7 @@ impl maker::maker::Answering for Nexus {
             .map_err(|_| Output::Unobserved(Unobserved::Unanswered))?;
         Ok(code)
     }
-}
 
-impl meta::Answering for Nexus {
     fn configure(&self, kept: &MakingsKept) -> Result<(), meta::Output> {
         self.hold(|maker| maker.makings_kept = kept.clone())
             .map_err(|_| meta::Output::Unkept)
@@ -64,13 +67,17 @@ fn main() -> io::Result<()> {
     let nexus = Arc::new(Nexus(Mutex::new(MATRIX.read()?)));
     let by_meta = nexus.clone();
     NEXUS_META.serve(move |mut stream| {
-        let input: meta::Input = stream.hear()?;
-        stream.say(&input.answer(&*by_meta))
+        let answer = match stream.hear()? {
+            meta::Input::Configure(Configure(kept)) => by_meta.configure(&kept),
+        };
+        stream.say(&answer.map_or_else(|refusal| refusal, |()| meta::Output::Configured))
     })?;
     NEXUS
         .serve(move |mut stream| {
-            let input: Input = stream.hear()?;
-            stream.say(&input.answer(&*nexus))
+            let answer = match stream.hear()? {
+                Input::Make(make) => nexus.make(&make),
+            };
+            stream.say(&answer.map_or_else(|refusal| refusal, |code| Output::Made(Made(code))))
         })?
         .join()
         .map_err(|_| io::Error::other("nexus"))

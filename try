@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# try <ethos-zero> <old> <new>: asks two makers the same things, each in a place of its own, and prints
+# both answers. <old> and <new> are directories with the programs of 1bfe083 and of this branch.
+set -u
+generator=$1
+declare -A bin=([old]=$2 [new]=$3) pid
+rm -rf place && mkdir -p place/config/nexus
+export XDG_CONFIG_HOME=$PWD/place/config # the generator's own configuration
+echo '{ 4096 4096 4096 }' > "$XDG_CONFIG_HOME/nexus/ethos-zero.datom"
+trap 'kill "${pid[@]}" 2> /dev/null' EXIT
+
+shown() { printf '    %s  ' "$1"; sed -e "s,$generator,<ethos-zero>,g" -e '2,$s/^/         /'; }
+# each <command>: the same command, in both places
+each() { for side in old new; do (cd place/$side && eval "$1" 2>&1) | shown $side; done; }
+say() { printf '%s\n' "$1 '$3'"; each "'${bin[new]}/say' $2 '$3'"; }
+maker() { say maker translator "$1"; }
+maker-meta() { say maker-meta translator-meta "$1"; }
+# tune <old datom> <new datom>
+tune() {
+  printf '%s\n' "maker-tune '$1', and '$2'" | sed "s,$generator,<ethos-zero>,g"
+  (cd place/old && "${bin[old]}/say" tuning "$1" 2>&1) | shown old
+  (cd place/new && "${bin[new]}/say" tuning "$2" 2>&1) | shown new
+}
+# up <program> <socket>: starts it in both places, and waits for its last socket
+up() {
+  for side in old new; do
+    cd place/$side
+    rm -f "$2" "$2-meta"
+    "${bin[$side]}/$1" 2>> "$1.said" & pid[$side-$2]=$!
+    until [ -S "$2" ]; do sleep 0.01; done
+    cd ../..
+  done
+}
+down() { for side in old new; do kill "${pid[$side-$1]}"; wait "${pid[$side-$1]}" 2> /dev/null; unset "pid[$side-$1]"; done; }
+held() { echo '# the Matrix holds'; each "grep -ao 'maker/code' matrix.signal | wc -l"; cmp place/{old,new}/matrix.signal && echo '    byte for byte the same'; }
+
+for side in old new; do
+  mkdir -p place/$side/refused/design
+  git archive 1bfe083 maker/design maker/code | tar -x -C place/$side
+  cp -r place/$side/maker/code place/$side/before
+  echo 'Signal [' > place/$side/refused/design/refused.ethos
+  echo '{ 2 [] }' > place/$side/matrix.datom
+  printf '#!/bin/sh\necho broken; exit 7\n' > place/$side/failing && chmod +x place/$side/failing
+  (cd place/$side && "${bin[$side]}/maker-compile")
+done
+echo '# before the start: the Matrix from its datom, and a second time'
+cmp place/{old,new}/matrix.signal && echo '    byte for byte the same'
+(cd place/old && "${bin[old]}/maker-compile" 2>&1) | shown old
+(cd place/new && "${bin[new]}/maker-compile" 2>&1) | shown new
+
+echo '# the translator alone'
+up maker-translator translator
+maker 'Make.{ maker maker/design }'
+echo '# and the Nexus'
+up maker-nexus nexus
+maker 'Make.{ maker maker/design }'
+tune '{ None }' '{}'
+tune '{ Some.{ /nowhere [] } }' '{ { /nowhere [] } }'
+maker 'Make.{ maker maker/design }'
+tune "{ Some.{ $generator [] } }" "{ { $generator [] } }"
+echo '# it makes maker, as it stands in 1bfe083'
+maker 'Make.{ maker maker/design }'
+each 'diff -r before maker/code && echo the same code'
+maker 'Make.{ «two words» maker/design }'
+maker 'Make.{ nothing nothing/design }'
+maker 'Make.{ refused refused/design }'
+echo '# a wrong text'
+maker 'Make.{ maker }'
+maker 'Make.{ maker maker/design'
+maker 'Make.{ maker maker/design } Make.{ again maker/design }'
+maker 'Mkae.{ maker maker/design }'
+maker 'Make.{ «maker» maker/design }'
+maker 'Make.{ [ maker ] maker/design }'
+maker ''
+maker-meta 'Configure.many'
+maker-meta 'Configure.01'
+tune '{ Some.{ ethos } }' '{ { ethos } }'
+echo '# what the Matrix keeps'
+maker 'Make.{ again maker/design }'
+maker 'Make.{ more maker/design }'
+held
+maker-meta Configure.1
+held
+maker-meta Configure.-1
+held
+echo '# the Nexus started again'
+down nexus
+maker 'Make.{ maker maker/design }'
+up maker-nexus nexus
+maker-meta Configure.100
+maker 'Make.{ maker maker/design }'
+held
+echo '# a generator that fails'
+tune '{ Some.{ ./failing [] } }' '{ { ./failing [] } }'
+maker 'Make.{ maker maker/design }'
+echo "# each with the other's Matrix"
+down nexus
+mv place/old/matrix.signal place/matrix && mv place/new/matrix.signal place/old/ && mv place/matrix place/new/matrix.signal
+up maker-nexus nexus
+maker-meta Configure.1
+held
+echo '# the bytes the programs wrote on their standard error'
+each 'cat *.said | wc -c'

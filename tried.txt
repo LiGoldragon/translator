@@ -1,0 +1,127 @@
+# before the start: the Matrix from its datom, and a second time
+    byte for byte the same
+    old  Error: Os { code: 17, kind: AlreadyExists, message: "File exists" }
+    new  Error: Os { code: 17, kind: AlreadyExists, message: "File exists" }
+# the translator alone
+maker 'Make.{ maker maker/design }'
+    old  Unsubmitted
+    new  Unsubmitted
+# and the Nexus
+maker 'Make.{ maker maker/design }'
+    old  Unobserved.Rejection.Unadmitted
+    new  Unobserved.Rejection.Unadmitted
+maker-tune '{ None }', and '{}'
+    old  { None }
+    new  {}
+maker-tune '{ Some.{ /nowhere [] } }', and '{ { /nowhere [] } }'
+    old  { Some.{ /nowhere [] } }
+    new  { { /nowhere [] } }
+maker 'Make.{ maker maker/design }'
+    old  Unobserved.Rejection.Unadmitted
+    new  Unobserved.Rejection.Unadmitted
+maker-tune '{ Some.{ <ethos-zero> [] } }', and '{ { <ethos-zero> [] } }'
+    old  { Some.{ <ethos-zero> [] } }
+    new  { { <ethos-zero> [] } }
+# it makes maker, as it stands in 1bfe083
+maker 'Make.{ maker maker/design }'
+    old  Made.maker/code
+    new  Made.maker/code
+    old  the same code
+    new  the same code
+maker 'Make.{ «two words» maker/design }'
+    old  Made.maker/code
+    new  Made.maker/code
+maker 'Make.{ nothing nothing/design }'
+    old  Unmade.DesignNotFound
+    new  Unmade.DesignNotFound
+maker 'Make.{ refused refused/design }'
+    old  Unmade.DesignRefused
+    new  Unmade.DesignRefused
+# a wrong text
+maker 'Make.{ maker }'
+    old  { Composition [ 1 ] Arity.{ 2 1 } }
+    new  Arity.{ 2 1 }
+maker 'Make.{ maker maker/design'
+    old  { Protos [] Structural.{ { 5 25 } Unclosed.Brace } }
+    new  Unclosed.«{»
+maker 'Make.{ maker maker/design } Make.{ again maker/design }'
+    old  { Protos [] Structural.{ { 28 28 } Multiple } }
+    new  Several
+maker 'Mkae.{ maker maker/design }'
+    old  { Composition [] Variant.{ Input Mkae } }
+    new  Unknown.«Mkae.{ maker maker/design }»
+maker 'Make.{ «maker» maker/design }'
+    old  { Datom [ 1 0 ] Value.{ «a string without a space is written bare, not in guillemets» maker } }
+    new  Feathers.maker
+maker 'Make.{ [ maker ] maker/design }'
+    old  { Composition [ 1 0 ] Form.{ String Vector } }
+    new  Expected.String
+maker ''
+    old  { Protos [] Structural.{ { 0 0 } Empty } }
+    new  Missing
+maker-meta 'Configure.many'
+    old  { Composition [ 1 ] Value.{ Integer many } }
+    new  Expected.Integer
+maker-meta 'Configure.01'
+    old  { Composition [ 1 ] Value.{ Integer 01 } }
+    new  Expected.Integer
+maker-tune '{ Some.{ ethos } }', and '{ { ethos } }'
+    old  { Composition [ 0 1 ] Arity.{ 2 1 } }
+    new  Arity.{ 2 1 }
+# what the Matrix keeps
+maker 'Make.{ again maker/design }'
+    old  Made.maker/code
+    new  Made.maker/code
+maker 'Make.{ more maker/design }'
+    old  Made.maker/code
+    new  Made.maker/code
+# the Matrix holds
+    old  2
+    new  2
+    byte for byte the same
+maker-meta 'Configure.1'
+    old  Configured
+    new  Configured
+# the Matrix holds
+    old  1
+    new  1
+    byte for byte the same
+maker-meta 'Configure.-1'
+    old  Unkept
+    new  Unkept
+# the Matrix holds
+    old  1
+    new  1
+    byte for byte the same
+# the Nexus started again
+maker 'Make.{ maker maker/design }'
+    old  Unsubmitted
+    new  Unsubmitted
+maker-meta 'Configure.100'
+    old  Configured
+    new  Configured
+maker 'Make.{ maker maker/design }'
+    old  Made.maker/code
+    new  Made.maker/code
+# the Matrix holds
+    old  2
+    new  2
+    byte for byte the same
+# a generator that fails
+maker-tune '{ Some.{ ./failing [] } }', and '{ { ./failing [] } }'
+    old  { Some.{ ./failing [] } }
+    new  { { ./failing [] } }
+maker 'Make.{ maker maker/design }'
+    old  Unobserved.Unanswered
+    new  Unobserved.Unanswered
+# each with the other's Matrix
+maker-meta 'Configure.1'
+    old  Configured
+    new  Configured
+# the Matrix holds
+    old  1
+    new  1
+    byte for byte the same
+# the bytes the programs wrote on their standard error
+    old  0
+    new  0

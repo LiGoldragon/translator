@@ -1,9 +1,9 @@
 # The translator
 
-maker of `night/translator-chosen`, 1bfe083, set on the second Ethos: its names
-are changed, and nothing more. **It does not build whole.** `maker-translator` and
-`maker-compile` do; `maker-nexus` lacks `Answering` and `Answerable`, the two traits
-the first Ethos writes from a Signal, and the second does not. So it was not run.
+maker of `night/translator-chosen`, 1bfe083, set on the second Ethos. Its names are
+changed, and one thing more: `Answering` and the `match` over each input, which the
+first Ethos writes from a Signal and the second does not, stand in
+[its Nexus](maker/src/bin/maker-nexus.rs).
 
 | package | is |
 |---|---|
@@ -37,9 +37,13 @@ made by the tuning socket.
 2. `emit` for its Emission, and `run` for each call: [maker's](maker/src/emit.rs).
 3. A `main` that opens the sockets: [maker's](maker/src/bin/maker-translator.rs).
 
-## Built
+## Tried
 
 ```sh
-cargo build -p maker --features datom --bin maker-translator --bin maker-compile
-cargo build -p maker                                                     # the Nexus, no text in it: it lacks the two traits
+cargo build -p maker                                     # maker-nexus, no text in it
+cargo build -p maker -p translator --features maker/datom # maker-translator, maker-compile, say
+./try <ethos-zero> <old> <new>                           # what it said, beside 1bfe083: tried.txt
 ```
+
+`<old>` and `<new>` are directories that hold those four programs, built the same
+way from 1bfe083 and from here.
