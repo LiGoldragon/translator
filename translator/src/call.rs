@@ -13,7 +13,7 @@ use std::fs::File;
 use std::io::{self, ErrorKind, PipeReader, Read, Seek, Write, pipe};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use translator_contract::*;
 
 pub trait Calling {
@@ -22,8 +22,8 @@ pub trait Calling {
     fn call(&self, words: &[String], input: &str, timeout: Option<Timeout>) -> ProcessCallEnd;
 }
 
-/// The most a program may write, on each of its two streams.
-const LIMIT: usize = 8 << 20;
+/// The most a program may write, on each of its two streams: under the 8 MiB of a signal.
+const LIMIT: usize = 7 << 20;
 
 impl Calling for Program {
     fn call(&self, words: &[String], input: &str, timeout: Option<Timeout>) -> ProcessCallEnd {
@@ -85,16 +85,15 @@ impl Run for Running {
     fn end(&mut self, timeout: Option<Timeout>) -> Result<ExitStatus, Stopped> {
         let ended = pidfd_open(Pid::from_child(&self.child), PidfdFlags::empty())
             .map_err(|_| Stopped::Lost)?;
-        let deadline = timeout
-            .map(|Timeout(milliseconds)| Instant::now() + Duration::from_millis(milliseconds as _));
+        let started = Instant::now();
         loop {
-            let left = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
-            if left == Some(Duration::ZERO) {
+            let left = timeout.map(|Timeout(most)| most - started.elapsed().as_millis() as i64);
+            if left.is_some_and(|left| left <= 0) {
                 return Err(Stopped::TimedOut);
             }
             let left = left.map(|left| Timespec {
-                tv_sec: left.as_secs() as _,
-                tv_nsec: left.subsec_nanos() as _,
+                tv_sec: left / 1000,
+                tv_nsec: left % 1000 * 1_000_000,
             });
             let mut watched = vec![PollFd::new(&ended, PollFlags::IN)];
             let open = self.written.iter().filter_map(|written| written.0.as_ref());

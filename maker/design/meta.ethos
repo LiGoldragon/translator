@@ -2,5 +2,5 @@ Signal
 []
 [ Configure.MakingsKept ]
 [ Configured
-  Unkept ]            ; the Matrix could not be written
+  Unkept ]            ; the number, or the Matrix, could not be written
 [ MakingsKept.Integer ]

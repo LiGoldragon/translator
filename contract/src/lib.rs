@@ -131,7 +131,7 @@ impl Resting for Archive {
     }
 
     fn write(&self, held: &impl Signalizable) -> io::Result<()> {
-        let next = format!("{}.next", self.0);
+        let next = format!("{}.{:?}", self.0, thread::current().id());
         fs::write(&next, held.signalize().map_err(io::Error::other)?.bytes())?;
         fs::rename(next, self.0)
     }

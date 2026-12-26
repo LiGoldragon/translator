@@ -23,7 +23,7 @@ impl Holding for Nexus {
         let mut held = self.0.lock().expect("the Matrix");
         let mut next = held.clone();
         change(&mut next);
-        let kept = usize::try_from(next.makings_kept.0).unwrap_or(0);
+        let kept = usize::try_from(next.makings_kept.0).map_err(io::Error::other)?;
         let past = next.making_vector.len().saturating_sub(kept);
         next.making_vector.drain(..past);
         MATRIX.write(&next)?;

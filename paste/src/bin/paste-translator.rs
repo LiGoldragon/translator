@@ -4,10 +4,9 @@ use paste::emission::Emission;
 use paste::translator::Programs;
 use std::io;
 use translator::Translating;
-use translator_contract::{PROGRAMS, Resting, Serving, TRANSLATOR, TUNING};
+use translator_contract::{Serving, TRANSLATOR, TUNING};
 
 fn main() -> io::Result<()> {
-    PROGRAMS.read::<Programs>()?;
     TUNING.serve(|stream| stream.tune::<Programs>())?;
     TRANSLATOR
         .serve(|stream| stream.emit::<Emission>())?

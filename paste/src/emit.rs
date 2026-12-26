@@ -3,7 +3,7 @@
 use crate::emission::{
     Emission, FailedTool_Data as FailedTool, Outcome, PasteCall, PasteCallEnd, PasteExit,
 };
-use crate::translator::Programs;
+use crate::translator::{Paste, Programs};
 use ::nexus::Unobserved;
 use ::translator::Calling;
 use translator_contract::{
@@ -24,7 +24,7 @@ impl ProcessCallable for PasteCall {
     type End = PasteCallEnd;
 
     fn run(&self) -> PasteCallEnd {
-        let Some(program) = PROGRAMS.read::<Programs>().expect("the programs").paste.0 else {
+        let Ok(Paste(Some(program))) = PROGRAMS.read().map(|held: Programs| held.paste) else {
             return PasteCallEnd::Untuned;
         };
         let ProcessReturn {

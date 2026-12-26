@@ -16,10 +16,9 @@ WAYLAND_DISPLAY=wayland-1 "$niri" -c niri.config > niri.said 2>&1 &
 until_ [ -S wayland-2 ]
 export WAYLAND_DISPLAY=wayland-2 NIRI_SOCKET=$(echo "$PWD"/niri.*.sock)
 
-echo "{ Some.{ $paste [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }" > programs.datom
-"$bin/paste-compile"
 "$bin/paste-translator" &
 until_ [ -S translator ]
+"$bin/say" tuning "{ Some.{ $paste [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }" > /dev/null
 echo '# no window'
 "$bin/paste-emit" 'Paste.{ hello 5000 }'
 echo '# a window, and in it a terminal that keeps what it is given'

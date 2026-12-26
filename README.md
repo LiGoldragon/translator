@@ -1,8 +1,7 @@
-# The translator, T2
+# The translator
 
 The smallest that works, made in the night of 25 December 2026 from the four
-Notions of his conversation on the Nexus. It is one of three ways laid side by
-side; nothing uses it.
+Notions of his conversation on the Nexus.
 
 | package | is |
 |---|---|
@@ -23,10 +22,11 @@ environment. The names in it are the same for every Nexus:
 | `translator-meta` | the translator | a datom, for `nexus-meta` |
 | `tuning` | the translator | a datom: the programs, said whole, answered with what is now held |
 | `matrix.signal` | the Nexus | what it holds, read at its start |
-| `programs.signal` | the translator | the path of each program, read at each call |
+| `programs.signal` | the translator | the path of each program, read at each call; where it is not there, or cannot be read, the call is `Untuned` |
 
-Before the first start, `maker-compile` makes the two `.signal` files from
-`matrix.datom` and `programs.datom`; where one is already there it is refused.
+Before the first start, `maker-compile` makes `matrix.signal` from
+`matrix.datom`; where it is already there it is refused. `programs.signal` is
+made by the tuning socket.
 
 ## A new translator
 

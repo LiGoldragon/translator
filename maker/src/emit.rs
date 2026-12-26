@@ -2,7 +2,7 @@
 
 use crate::emission::{Emission, Generation_Data as Generation, Outcome};
 use crate::maker::{CodeDirectory, DesignDirectory, Unmade};
-use crate::translator::{DesignFile, GeneratorCall, GeneratorCallEnd, Programs};
+use crate::translator::{DesignFile, Generator, GeneratorCall, GeneratorCallEnd, Programs};
 use ::nexus::{Rejection, Unobserved};
 use ::translator::{Calling, Worded};
 use std::path::Path;
@@ -28,13 +28,11 @@ impl Emittable for Emission {
                 .display()
                 .to_string(),
         );
-        let end = GeneratorCall {
+        let call = GeneratorCall {
             design_file_vector: files,
             code_directory: code.clone(),
-        }
-        .run();
-        eprintln!("{}", end.word());
-        match end {
+        };
+        match call.run() {
             GeneratorCallEnd::Generated => Ok(Outcome::Generation(Generation::CodeDirectory(code))),
             GeneratorCallEnd::Rejected(_) => Ok(Outcome::Generation(Generation::Unmade(
                 Unmade::DesignRefused,
@@ -53,18 +51,12 @@ trait Designed {
 
 impl Designed for DesignDirectory {
     fn files(&self) -> io::Result<Vec<DesignFile>> {
-        let mut paths = fs::read_dir(&self.0)?
-            .map(|entry| Ok(entry?.path()))
+        let mut files = fs::read_dir(&self.0)?
+            .map(|entry| Ok(DesignFile(entry?.path().display().to_string())))
             .collect::<io::Result<Vec<_>>>()?;
-        paths.retain(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "ethos")
-        });
-        paths.sort();
-        Ok(paths
-            .iter()
-            .map(|path| DesignFile(path.display().to_string()))
-            .collect())
+        files.retain(|file| file.0.ends_with(".ethos"));
+        files.sort();
+        Ok(files)
     }
 }
 
@@ -73,11 +65,7 @@ impl ProcessCallable for GeneratorCall {
     type End = GeneratorCallEnd;
 
     fn run(&self) -> GeneratorCallEnd {
-        let Some(generator) = PROGRAMS
-            .read::<Programs>()
-            .expect("the programs")
-            .generator
-            .0
+        let Ok(Generator(Some(generator))) = PROGRAMS.read().map(|held: Programs| held.generator)
         else {
             return GeneratorCallEnd::Untuned;
         };

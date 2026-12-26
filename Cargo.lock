@@ -172,7 +172,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "maker"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -219,7 +219,7 @@ dependencies = [
 
 [[package]]
 name = "paste"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "translator"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "translator-contract"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "datom-codec",
  "nexus",

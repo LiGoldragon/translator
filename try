@@ -23,7 +23,6 @@ declare -A pid
 cd place/maker
 echo '# maker, before its start'
 echo '{ 2 [] }' > matrix.datom
-echo '{ None }' > programs.datom
 "$bin/maker-compile" && ls -1
 echo '# the translator alone'
 up maker-translator translator
@@ -48,6 +47,8 @@ maker 'Make.{ more ../../maker/design }'
 held
 maker-meta Configure.1
 held
+maker-meta Configure.-1
+held
 echo '# the Nexus started again'
 down nexus
 maker 'Make.{ maker ../../maker/design }'
@@ -61,13 +62,9 @@ maker-tune '{ Some.{ ./failing [] } }'
 maker 'Make.{ maker ../../maker/design }'
 down translator
 down nexus
-echo '# what the translator wrote of its calls'
-cat maker-translator.said
 
 cd ../paste
 echo '# the paste'
-echo '{ None }' > programs.datom
-"$bin/paste-compile"
 paste 'Paste.{ hello 1000 }'
 up paste-translator translator
 paste 'Paste.{ hello 1000 }'
@@ -83,11 +80,14 @@ stub failed 'echo "no compositor" >&2; exit 7'
 stub killed 'kill -SEGV $$'
 stub slow 'sleep 100 & wait'
 sleep 0.1; pgrep -fx 'sleep 100' || echo '    nothing is left of it'
+paste 'Paste.{ hello -1 }'
 stub leaves 'cat > pasted; sleep 2 &'
 echo not a program > text; chmod +x text
 paste-tune '{ Some.{ ./text [] } }'
 paste 'Paste.{ hello 1000 }'
-paste-tune '{ Some.{ ./programs.datom [] } }'
+paste-tune '{ Some.{ ./programs.signal [] } }'
+paste 'Paste.{ hello 1000 }'
+echo broken > programs.signal
 paste 'Paste.{ hello 1000 }'
 echo "# the Listener's own program, with no compositor"
 paste-tune "{ Some.{ $paste [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }" | sed "s,$paste,<listener-paste>,"

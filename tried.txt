@@ -1,8 +1,6 @@
 # maker, before its start
 matrix.datom
 matrix.signal
-programs.datom
-programs.signal
 # the translator alone
 maker 'Make.{ maker ../../maker/design }'
     Unsubmitted
@@ -34,6 +32,9 @@ maker 'Make.{ more ../../maker/design }'
 maker-meta 'Configure.1'
     Configured
     the Matrix holds 1 of them
+maker-meta 'Configure.-1'
+    Unkept
+    the Matrix holds 1 of them
 # the Nexus started again
 maker 'Make.{ maker ../../maker/design }'
     Unsubmitted
@@ -47,17 +48,6 @@ maker-tune '{ Some.{ ./failing [] } }'
     { Some.{ ./failing [] } }
 maker 'Make.{ maker ../../maker/design }'
     Unobserved.Unanswered
-# what the translator wrote of its calls
-Untuned
-Unread.Unstarted.NotFound
-Generated
-Rejected.«Rejected.{ refused/design/refused.ethos { 2 1 } StructuralError.{ { 9 9 } Unexpected.«}» } }
-»
-Generated
-Generated
-Generated
-Unread.ProcessReturn.{ ExitCode.7 Whole «broken
-» «» }
 # the paste
 paste-emit 'Paste.{ hello 1000 }'
     Err.Unsubmitted
@@ -102,6 +92,8 @@ paste-tune '{ Some.{ ./slow [] } }'
 paste-emit 'Paste.{ «hello, you» 1000 }'
     Ok.Pasting.Stopped.TimedOut
     nothing is left of it
+paste-emit 'Paste.{ hello -1 }'
+    Ok.Pasting.Stopped.TimedOut
 paste-tune '{ Some.{ ./leaves [] } }'
     { Some.{ ./leaves [] } }
 paste-emit 'Paste.{ «hello, you» 1000 }'
@@ -110,10 +102,12 @@ paste-tune '{ Some.{ ./text [] } }'
     { Some.{ ./text [] } }
 paste-emit 'Paste.{ hello 1000 }'
     Ok.Pasting.Unstarted.NotRunnable
-paste-tune '{ Some.{ ./programs.datom [] } }'
-    { Some.{ ./programs.datom [] } }
+paste-tune '{ Some.{ ./programs.signal [] } }'
+    { Some.{ ./programs.signal [] } }
 paste-emit 'Paste.{ hello 1000 }'
     Ok.Pasting.Unstarted.NotPermitted
+paste-emit 'Paste.{ hello 1000 }'
+    Ok.Pasting.Untuned
 # the Listener's own program, with no compositor
 paste-tune '{ Some.{ <listener-paste> [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }'
     { Some.{ <listener-paste> [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }
