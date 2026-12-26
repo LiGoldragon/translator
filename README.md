@@ -1,14 +1,15 @@
 # The translator
 
-The smallest that works, made in the night of 25 December 2026 from the four
-Notions of his conversation on the Nexus.
+maker of `night/translator-chosen`, 1bfe083, set on the second Ethos: its names
+are changed, and nothing more. **It does not build whole.** `maker-translator` and
+`maker-compile` do; `maker-nexus` lacks `Answering` and `Answerable`, the two traits
+the first Ethos writes from a Signal, and the second does not. So it was not run.
 
 | package | is |
 |---|---|
 | `contract` | what a Nexus and its translator share: a socket, an archive, how a call ends. No text. |
 | `translator` | the library, the same for every translator: text, tuning, a program called. And `say`, the CLI of every Nexus. |
 | `maker` | the Nexus that makes a Nexus, and its translator |
-| `paste` | the paste of the Listener: its emission, its translator, and `paste-emit` in the Listener's stead |
 
 ## Its place
 
@@ -30,17 +31,15 @@ made by the tuning socket.
 
 ## A new translator
 
-1. Its Signal, Matrix and Emission in `design/`, and a Library of its own:
-   what its tuning sets, and its calls. `./generate <ethos-zero>` writes `code/`.
-2. `emit` for its Emission, and `run` for each call: [maker's](maker/src/emit.rs),
-   [the paste's](paste/src/emit.rs).
+1. Its Signal, Matrix and Emission, and a module of its own: what its tuning
+   sets, and its calls. maker's are in the page `contracts/used.md` of
+   `night/ethos-used`, of ethos-zero, and `./generate` writes `code/` from there.
+2. `emit` for its Emission, and `run` for each call: [maker's](maker/src/emit.rs).
 3. A `main` that opens the sockets: [maker's](maker/src/bin/maker-translator.rs).
 
-## Tried
+## Built
 
 ```sh
-cargo build -p maker                                                     # the Nexus, no text in it
-cargo build --workspace --features maker/datom,paste/datom
-./try <ethos-zero> <listener-paste>                                      # what it said: tried.txt
-./try-window <listener-paste> <niri> <sway> <foot> <mesa>                # into a real window: tried-window.txt
+cargo build -p maker --features datom --bin maker-translator --bin maker-compile
+cargo build -p maker                                                     # the Nexus, no text in it: it lacks the two traits
 ```

@@ -1,14 +1,14 @@
 [package]
 name = "maker"
 description = "A Nexus that makes a Nexus, and its translator."
-version = "0.1.1"
+version = "0.2.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 # The Nexus is built without it, and links no text.
 [features]
-datom = ["dep:datom-codec", "dep:translator", "nexus/datom", "signal/datom", "translator-contract/datom"]
+datom = ["dep:protos", "dep:translator", "translator-contract/datom"]
 
 [[bin]]
 name = "maker-nexus"
@@ -24,7 +24,5 @@ required-features = ["datom"]
 [dependencies]
 translator-contract.workspace = true
 translator = { workspace = true, optional = true }
-nexus.workspace = true
-signal.workspace = true
-datom-codec = { workspace = true, optional = true }
+protos = { workspace = true, optional = true }
 rkyv.workspace = true

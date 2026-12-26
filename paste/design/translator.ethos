@@ -1,6 +1,0 @@
-; The translator's own: what its tuning socket sets.
-Library
-[ :translator_contract:[ Program ] ]
-[ Programs.{ Paste.Option<Program> } ]
-[]
-[]

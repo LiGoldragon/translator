@@ -1,8 +1,8 @@
 //! The translator, beside the Nexus.
 
-use maker::emission::Emission;
-use maker::translator::Programs;
-use maker::{maker as public, meta};
+use maker::maker::{Emission, Input, Output};
+use maker::maker_meta as meta;
+use maker::maker_translator::Programs;
 use std::io;
 use translator::Translating;
 use translator_contract::{NEXUS, NEXUS_META, Serving, TRANSLATOR, TRANSLATOR_META, TUNING};
@@ -13,7 +13,7 @@ fn main() -> io::Result<()> {
     TRANSLATOR
         .serve(|stream| match stream.brings_signal()? {
             true => stream.emit::<Emission>(),
-            false => stream.carry::<public::Input, public::Output>(&NEXUS),
+            false => stream.carry::<Input, Output>(&NEXUS),
         })?
         .join()
         .map_err(|_| io::Error::other("translator"))

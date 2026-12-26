@@ -1,10 +1,9 @@
 //! The Nexus: signal alone.
 
-use maker::emission::{Emission, Generation_Data as Generation, Outcome};
-use maker::maker::{Answerable as _, CodeDirectory, Input, Make_Data as Make, Output};
-use maker::matrix::{Maker, Making};
-use maker::meta::{self, Answerable as _, MakingsKept};
-use nexus::Unobserved;
+use maker::maker::{Answerable as _, CodeDirectory, Input, Make, Output};
+use maker::maker::{Emission, Generate, Generation, Maker, Making, Outcome};
+use maker::maker_meta::{self as meta, Answerable as _, MakingsKept};
+use maker::nexus::Unobserved;
 use std::io;
 use std::sync::{Arc, Mutex};
 use translator_contract::{
@@ -24,8 +23,8 @@ impl Holding for Nexus {
         let mut next = held.clone();
         change(&mut next);
         let kept = usize::try_from(next.makings_kept.0).map_err(io::Error::other)?;
-        let past = next.making_vector.len().saturating_sub(kept);
-        next.making_vector.drain(..past);
+        let past = next.makings.0.len().saturating_sub(kept);
+        next.makings.0.drain(..past);
         MATRIX.write(&next)?;
         *held = next;
         Ok(())
@@ -34,7 +33,7 @@ impl Holding for Nexus {
 
 impl maker::maker::Answering for Nexus {
     fn make(&self, make: &Make) -> Result<CodeDirectory, Output> {
-        let emission = Emission::Generate(make.design_directory.clone());
+        let emission = Emission::Generate(Generate(make.design_directory.clone()));
         let Outcome::Generation(generation) = TRANSLATOR
             .ask::<Result<Outcome, Unobserved>>(&emission)
             .flatten()
@@ -48,7 +47,7 @@ impl maker::maker::Answering for Nexus {
             design_directory: make.design_directory.clone(),
             code_directory: code.clone(),
         };
-        self.hold(|maker| maker.making_vector.push(making))
+        self.hold(|maker| maker.makings.0.push(making))
             .map_err(|_| Output::Unobserved(Unobserved::Unanswered))?;
         Ok(code)
     }
@@ -56,7 +55,7 @@ impl maker::maker::Answering for Nexus {
 
 impl meta::Answering for Nexus {
     fn configure(&self, kept: &MakingsKept) -> Result<(), meta::Output> {
-        self.hold(|maker| maker.makings_kept = *kept)
+        self.hold(|maker| maker.makings_kept = kept.clone())
             .map_err(|_| meta::Output::Unkept)
     }
 }

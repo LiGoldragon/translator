@@ -1,137 +1,132 @@
-#![allow(
-    dead_code,
-    non_camel_case_types,
-    non_snake_case,
-    unused_extern_crates,
-    clippy::type_complexity
-)]
-#[rustfmt::skip]
-extern crate alloc;
-#[rustfmt::skip]
+//! The module `maker`, generated from Ethos. Not written by hand.
+
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
 #[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
-pub struct NexusName(pub alloc::string::String);
+pub struct CodeDirectory(#[rkyv(omit_bounds)] pub String);
 #[cfg(feature = "datom")]
-#[rustfmt::skip]
-impl datom_codec::Keying for NexusName {
-    fn as_word(&self) -> &str {
-        datom_codec::Keying::as_word(&self.0)
-    }
-    fn from_word(word: &str) -> Self {
-        Self(datom_codec::Keying::from_word(word))
-    }
-}
-#[rustfmt::skip]
+protos::wrapped!(CodeDirectory);
+
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
 #[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
-pub struct DesignDirectory(pub alloc::string::String);
+pub struct DesignDirectory(#[rkyv(omit_bounds)] pub String);
 #[cfg(feature = "datom")]
-#[rustfmt::skip]
-impl datom_codec::Keying for DesignDirectory {
-    fn as_word(&self) -> &str {
-        datom_codec::Keying::as_word(&self.0)
-    }
-    fn from_word(word: &str) -> Self {
-        Self(datom_codec::Keying::from_word(word))
-    }
-}
-#[rustfmt::skip]
+protos::wrapped!(DesignDirectory);
+
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
 #[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
-pub struct CodeDirectory(pub alloc::string::String);
-#[cfg(feature = "datom")]
-#[rustfmt::skip]
-impl datom_codec::Keying for CodeDirectory {
-    fn as_word(&self) -> &str {
-        datom_codec::Keying::as_word(&self.0)
-    }
-    fn from_word(word: &str) -> Self {
-        Self(datom_codec::Keying::from_word(word))
-    }
+pub enum Emission {
+    Generate(#[rkyv(omit_bounds)] Generate),
 }
-#[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
+#[cfg(feature = "datom")]
+protos::variants!(Emission {} { Generate });
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub struct Generate(#[rkyv(omit_bounds)] pub DesignDirectory);
+#[cfg(feature = "datom")]
+protos::wrapped!(Generate);
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub enum Generation {
+    CodeDirectory(#[rkyv(omit_bounds)] CodeDirectory),
+    Unmade(#[rkyv(omit_bounds)] Unmade),
+}
+#[cfg(feature = "datom")]
+protos::variants!(Generation {} { CodeDirectory Unmade });
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub enum Input {
+    Make(#[rkyv(omit_bounds)] Make),
+}
+#[cfg(feature = "datom")]
+protos::variants!(Input {} { Make });
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub struct Made(#[rkyv(omit_bounds)] pub CodeDirectory);
+#[cfg(feature = "datom")]
+protos::wrapped!(Made);
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub struct Make {
+    #[rkyv(omit_bounds)] pub nexus_name: NexusName,
+    #[rkyv(omit_bounds)] pub design_directory: DesignDirectory,
+}
+#[cfg(feature = "datom")]
+protos::sculpted!(Make { nexus_name design_directory } {});
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub struct Maker {
+    #[rkyv(omit_bounds)] pub makings_kept: super::maker_meta::MakingsKept,
+    #[rkyv(omit_bounds)] pub makings: Makings,
+}
+#[cfg(feature = "datom")]
+protos::sculpted!(Maker { makings_kept makings } {});
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub struct Making {
+    #[rkyv(omit_bounds)] pub nexus_name: NexusName,
+    #[rkyv(omit_bounds)] pub design_directory: DesignDirectory,
+    #[rkyv(omit_bounds)] pub code_directory: CodeDirectory,
+}
+#[cfg(feature = "datom")]
+protos::sculpted!(Making { nexus_name design_directory code_directory } {});
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub struct Makings(#[rkyv(omit_bounds)] pub std::vec::Vec<Making>);
+#[cfg(feature = "datom")]
+protos::held!(Makings std::vec::Vec<Making>);
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub struct NexusName(#[rkyv(omit_bounds)] pub String);
+#[cfg(feature = "datom")]
+protos::wrapped!(NexusName);
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub enum Outcome {
+    Generation(#[rkyv(omit_bounds)] Generation),
+}
+#[cfg(feature = "datom")]
+protos::variants!(Outcome {} { Generation });
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
+pub enum Output {
+    Made(#[rkyv(omit_bounds)] Made),
+    Unmade(#[rkyv(omit_bounds)] Unmade),
+    Unobserved(#[rkyv(omit_bounds)] super::nexus::Unobserved),
+}
+#[cfg(feature = "datom")]
+protos::variants!(Output {} { Made Unmade Unobserved });
+
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[rkyv(serialize_bounds(__S: rkyv::ser::Writer + rkyv::ser::Allocator, __S::Error: rkyv::rancor::Source), deserialize_bounds(__D::Error: rkyv::rancor::Source), bytecheck(bounds(__C: rkyv::validation::ArchiveContext, __C::Error: rkyv::rancor::Source)))]
+#[rkyv(derive(PartialEq, Eq, PartialOrd, Ord))]
 pub enum Unmade {
     DesignNotFound,
     DesignRefused,
 }
-#[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
-pub struct Make_Data {
-    pub nexus_name: NexusName,
-    pub design_directory: DesignDirectory,
-}
-#[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
-pub enum Input {
-    Make(Make_Data),
-}
-#[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
-pub enum Output {
-    Made(CodeDirectory),
-    Unmade(Unmade),
-    Unobserved(nexus::Unobserved),
-}
-#[rustfmt::skip]
-#[allow(clippy::result_large_err, clippy::ptr_arg, clippy::borrowed_box)]
-pub trait Answering {
-    fn make(&self, make: &Make_Data) -> core::result::Result<CodeDirectory, Output>;
-}
-#[rustfmt::skip]
-pub trait Answerable {
-    type Answer;
-    fn answer<Nexus: Answering>(&self, nexus: &Nexus) -> Self::Answer;
-}
-#[rustfmt::skip]
-impl Answerable for Input {
-    type Answer = Output;
-    fn answer<Nexus: Answering>(&self, nexus: &Nexus) -> Output {
-        match self {
-            Input::Make(carried) => {
-                nexus.make(carried).map_or_else(|refusal| refusal, Output::Made)
-            }
-        }
-    }
-}
-#[rustfmt::skip]
-pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(-4942637398900442761i64),
-    &[::nexus::DIGEST],
-);
-#[rustfmt::skip]
-impl ::signal::Contracted for Input {
-    const CONTRACT_DIGEST: ::signal::ContractDigest = DIGEST;
-}
-#[rustfmt::skip]
-impl ::signal::Greeting for Input {
-    const GREETING: ::signal::ContractDigest = DIGEST;
-}
+#[cfg(feature = "datom")]
+protos::variants!(Unmade { DesignNotFound DesignRefused } {});

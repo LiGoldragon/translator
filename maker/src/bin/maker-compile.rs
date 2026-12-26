@@ -1,6 +1,6 @@
 //! Before the first start: the Matrix, from its datom.
 
-use maker::matrix::Maker;
+use maker::maker::Maker;
 use std::io;
 use translator::Compiling;
 use translator_contract::MATRIX;

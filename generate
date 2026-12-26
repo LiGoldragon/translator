@@ -1,6 +1,9 @@
 #!/bin/sh
-# generate <ethos-zero>: writes each crate's code from its design.
+# generate <ethos> <clone of ethos-zero, night/ethos-used>: writes each crate's code from the page in that clone.
 set -e
-for crate in contract maker paste; do
-  "$1" "Generate.{ [ $(echo $PWD/$crate/design/*.ethos) ] $PWD/$crate/code }"
-done
+generate() {
+  "$ethos" "Generate.{ { $clone/ethos/language/prelude.datom $clone/contracts/ethos.datom main $1 } $2/code/$1.rs }"
+}
+ethos=$1 clone=$2
+for module in nexus translator; do generate $module contract; done
+for module in maker maker_meta maker_translator; do generate $module maker; done

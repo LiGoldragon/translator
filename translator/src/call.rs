@@ -67,7 +67,7 @@ impl Run for Running {
         ioctl_fionbio(&output, true)?;
         ioctl_fionbio(&error, true)?;
         let child = Command::new(&program.path.0)
-            .args(program.word_vector.iter().map(|word| &word.0))
+            .args(program.arguments.0.iter().map(|word| &word.0))
             .args(words)
             .stdin(input.try_clone()?)
             .stdout(to_output)
@@ -87,7 +87,9 @@ impl Run for Running {
             .map_err(|_| Stopped::Lost)?;
         let started = Instant::now();
         loop {
-            let left = timeout.map(|Timeout(most)| most - started.elapsed().as_millis() as i64);
+            let left = timeout
+                .as_ref()
+                .map(|Timeout(Milliseconds(most))| most - started.elapsed().as_millis() as i64);
             if left.is_some_and(|left| left <= 0) {
                 return Err(Stopped::TimedOut);
             }

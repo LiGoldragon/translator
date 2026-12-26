@@ -1,16 +1,18 @@
 //! What maker says, holds and emits, as its design has it.
 
-#[path = "../code/emission.rs"]
-pub mod emission;
 #[path = "../code/maker.rs"]
+#[rustfmt::skip]
 pub mod maker;
-#[path = "../code/matrix.rs"]
-pub mod matrix;
-#[path = "../code/meta.rs"]
-pub mod meta;
+#[path = "../code/maker_meta.rs"]
+#[rustfmt::skip]
+pub mod maker_meta;
 #[cfg(feature = "datom")]
-#[path = "../code/translator.rs"]
-pub mod translator;
+#[path = "../code/maker_translator.rs"]
+#[rustfmt::skip]
+pub mod maker_translator;
+
+/// The modules that maker's import.
+pub use translator_contract::{nexus, translator};
 
 #[cfg(feature = "datom")]
 mod emit;

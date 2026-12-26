@@ -3,10 +3,14 @@
 //! Every program of a Nexus runs in its place: the directory it is started
 //! in. A [`Socket`] and an [`Archive`] are names in that directory.
 
-#[path = "../code/contract.rs"]
-mod contract;
+#[path = "../code/nexus.rs"]
+#[rustfmt::skip]
+pub mod nexus;
+#[path = "../code/translator.rs"]
+#[rustfmt::skip]
+pub mod translator;
 
-pub use contract::*;
+pub use translator::*;
 
 use nexus::Unobserved;
 use signal::{

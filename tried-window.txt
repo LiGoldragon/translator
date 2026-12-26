@@ -1,5 +1,0 @@
-# no window
-Ok.Pasting.PasteExit.NoFocusedWindow
-# a window, and in it a terminal that keeps what it is given
-Ok.Pasting.PasteExit.Delivered
-hello from the translator, ça va
