@@ -42,7 +42,22 @@ call 'Unmade.DesignNotFound' maker "Make.{ absent $place/absent }"
 call 'Unmade.DesignRefused' maker "Make.{ refused $place/refused }"
 shown maker-tuning "Try.{ $place/refused 30000 }"
 
-printf '\n== meta\n'
+printf '\n== meta: how many Makings the Matrix keeps\n'
+# held <times> <word>: how many times the Matrix file holds the word
+held() {
+  times=$(grep -a -o "$2" maker-matrix.signal | wc -l)
+  printf 'maker-matrix.signal holds %s: %s\n' "$2" "$times"
+  [ "$times" = "$1" ] || { printf '  EXPECTED %s\n' "$1"; failed=1; }
+}
+held 1 "$place/code"
+call "Made.$place/code" maker "Make.{ second $place/design }"
+held 2 "$place/code"
+call 'Configured.MakingsKept.1' maker-meta 'Configure.MakingsKept.1'
+held 1 "$place/code"
+call "Made.$place/code" maker "Make.{ third $place/design }"
+held 1 "$place/code"
+held 0 second
+held 1 third
 call 'Configured.MakingsKept.100' maker-meta 'Configure.MakingsKept.100'
 
 printf '\n== a datom that is no input\n'

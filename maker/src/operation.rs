@@ -25,6 +25,19 @@ impl Remembering for Maker {
     }
 }
 
+/// The Matrix keeps no more Makings than MakingsKept: the oldest go.
+pub trait Trimming {
+    fn trim(&mut self);
+}
+
+impl Trimming for matrix::Kept {
+    fn trim(&mut self) {
+        let kept = usize::try_from(self.makings_kept.0).unwrap_or_default();
+        let excess = self.makings.0.len().saturating_sub(kept);
+        self.makings.0.drain(..excess);
+    }
+}
+
 impl maker::Answering for Maker {
     fn make(&self, make: &maker::Make_Data) -> Result<maker::CodeDirectory, maker::Output> {
         let generate = Emission::Generate(Generate_Data {
@@ -44,9 +57,7 @@ impl maker::Answering for Maker {
             design_directory: make.design_directory.clone(),
             code_directory: code.clone(),
         });
-        let kept = usize::try_from(matrix.makings_kept.0).unwrap_or_default();
-        let excess = matrix.makings.0.len().saturating_sub(kept);
-        matrix.makings.0.drain(..excess);
+        matrix.trim();
         match matrix.keep() {
             Ok(()) => Ok(code),
             Err(_) => Err(maker::Output::Unkept(code)),
@@ -61,6 +72,7 @@ impl meta::Answering for Maker {
             meta::Setting::MakingsKept(kept) => matrix.makings_kept = *kept,
             meta::Setting::GenerateTimeout(timeout) => matrix.generate_timeout = timeout.clone(),
         }
+        matrix.trim();
         match matrix.keep() {
             Ok(()) => Ok(setting.clone()),
             Err(_) => Err(meta::Output::Unkept),
