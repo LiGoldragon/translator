@@ -1,0 +1,6 @@
+#!/bin/sh
+# generate <ethos-zero>: writes each crate's code from its design.
+set -e
+for crate in contract maker paste; do
+  "$1" "Generate.{ [ $(echo $PWD/$crate/design/*.ethos) ] $PWD/$crate/code }"
+done

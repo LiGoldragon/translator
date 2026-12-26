@@ -1,0 +1,19 @@
+Emission
+[ :translator_contract:[ Timeout ExitCode StandardError Unstarted Stopped ProcessSignal ] ]
+[ Paste.PasteCall ]
+[ Pasting.PasteCallEnd ]
+[ PasteCall.{ Text.String Timeout }            ; the text whole, on the standard input
+  PasteExit.[
+    Delivered                                  ; 0
+    WrongArguments                             ; 2
+    NoFocusedWindow                            ; 3
+    FocusUnknown                               ; 4
+    FocusMoved                                 ; 5
+    FailedTool.{ ExitCode StandardError } ]    ; any other
+  PasteCallEnd.[
+    Untuned                                    ; no paste program is set
+    Unstarted
+    Stopped
+    TextNotTakenWhole                          ; and it ended with 0
+    PasteExit
+    ProcessSignal ] ]

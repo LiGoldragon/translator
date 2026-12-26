@@ -1,0 +1,16 @@
+[package]
+name = "translator-contract"
+description = "What a Nexus and its translator share: a socket, an archive, and how a call ends. No text."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+datom = ["dep:datom-codec", "nexus/datom", "signal/datom"]
+
+[dependencies]
+nexus.workspace = true
+signal.workspace = true
+datom-codec = { workspace = true, optional = true }
+rkyv.workspace = true
