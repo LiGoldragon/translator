@@ -1,0 +1,15 @@
+[package]
+name = "generator"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/LiGoldragon/translator"
+description = "The generator: a design directory of Ethos in, the code directory beside it out."
+publish = false
+
+[dependencies]
+ethos-zero.workspace = true
+
+[lints]
+workspace = true

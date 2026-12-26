@@ -1,0 +1,18 @@
+Signal
+[ :nexus:[ Unobserved ] :translator:[ Unstarted Stopped ProcessSignal ] ]
+[ Make.{ NexusName DesignDirectory } ]
+[ Made.CodeDirectory
+  Unmade
+  Unobserved
+  Unkept.CodeDirectory ]           ; made, and the Matrix could not keep the Making
+[ NexusName.String
+  DesignDirectory.String
+  CodeDirectory.String
+  Unmade.[
+    DesignNotFound
+    DesignRefused
+    Untuned                        ; the translator holds no generator
+    Unstarted                      ; no generator ran
+    Stopped                        ; it ran, and the translator stopped it
+    ProcessSignal                  ; it ran, and was ended from elsewhere
+    FailedTool ] ]                 ; it ended in a way nobody has named

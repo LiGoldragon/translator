@@ -1,0 +1,59 @@
+Library
+[]
+[ Executable.String                ; a program, by its path or by its name
+  Argument.String
+  Text.String
+  Milliseconds.Integer
+  Timeout.Milliseconds
+  ByteLimit.Integer
+  OutputLimit.ByteLimit            ; more output than this, and the call is stopped
+  NodeLimit.Integer
+  DepthLimit.Integer
+  TextBudget.{ NodeLimit DepthLimit }    ; how large a datom the translator reads
+  ExitCode.Integer
+  StandardOutput.String
+  StandardError.String
+  Unstarted.[                      ; no program ran
+    NotFound
+    NotPermitted
+    NotRunnable
+    BeingWritten
+    ArgumentsTooLarge
+    OutOfMemory
+    TooManyProcesses
+    TooManyOpenFiles
+    SystemRefused ]
+  Stopped.[                        ; it ran, and the translator stopped it
+    TimedOut
+    OutputTooLarge
+    Lost ]
+  RealTimeSignal.Integer
+  ProcessSignal.[                  ; it ran, and was ended from elsewhere
+    Hangup Interrupt Quit IllegalInstruction Trap Abort BusFault ArithmeticFault
+    Kill UserFirst SegmentationFault UserSecond BrokenPipe Alarm Terminate StackFault
+    ChildChanged Continue Stop TerminalStop TerminalInput TerminalOutput UrgentData
+    ProcessorTimeExceeded FileSizeExceeded VirtualAlarm ProfilingAlarm WindowChanged
+    InputPossible PowerFailure BadSystemCall
+    RealTimeSignal ]
+  InputTaken.[ Whole Partly ]
+  Returned.{ ExitCode InputTaken StandardOutput StandardError }    ; it ran and ended by itself
+  ProcessCallEnd.[ Untuned Unstarted Stopped ProcessSignal Returned ]
+  Message.String
+  Unsent.[                         ; a datom that reached no Nexus, or no answer
+    Untuned                        ; the translator cannot read its own Matrix
+    Unread.Message                 ; it is no input of this socket
+    Unreached                      ; no Nexus took it: nothing was done
+    Unanswered ] ]                 ; the connection closed before the output
+[ ProcessCallable.{ []
+                    [ End Tuning ]
+                    []
+                    [ executable.{ [ Tuning ] [ Option<Executable> ] }
+                      arguments.[ ⟦Argument⟧ ]
+                      input.[ Option<Text> ]
+                      timeout.[ Timeout ]
+                      end.{ [ ProcessCallEnd ] [ End ] } ] }
+  Emittable.{ []
+              [ Outcome ]
+              []
+              [ emit.[ Outcome ] ] } ]
+[]

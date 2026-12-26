@@ -1,0 +1,8 @@
+Signal
+[ :translator:[ Timeout ] ]
+[ Configure.Setting ]
+[ Configured.Setting
+  Unkept ]                         ; the Matrix could not keep it
+[ MakingsKept.Integer              ; how many Makings the Matrix keeps
+  GenerateTimeout.Timeout          ; the time a Generate is given
+  Setting.[ MakingsKept GenerateTimeout ] ]

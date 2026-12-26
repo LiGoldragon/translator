@@ -1,0 +1,12 @@
+Signal
+[ :translator:[ Executable OutputLimit TextBudget ] calls:[ GeneratorCall GeneratorCallEnd ] ]
+[ Tune.Setting
+  Read
+  Try.GeneratorCall ]
+[ Tuned.Setting
+  Tuning
+  Tried.GeneratorCallEnd
+  Unkept ]                         ; the translator's Matrix could not keep it
+[ Generator.Executable
+  Setting.[ Generator OutputLimit TextBudget ]
+  Tuning.{ Option<Generator> OutputLimit TextBudget } ]

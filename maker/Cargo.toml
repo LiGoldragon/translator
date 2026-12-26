@@ -1,0 +1,56 @@
+[package]
+name = "maker"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/LiGoldragon/translator"
+description = "maker: the Nexus that makes a Nexus, the example of Vision nexus, with its translator."
+publish = false
+
+[features]
+default = []
+# The translator's end and the text. The Nexus is built without it.
+datom = ["dep:datom-codec", "dep:protos", "translator/datom", "nexus/datom"]
+
+[dependencies]
+translator = { path = "../translator" }
+signal.workspace = true
+nexus.workspace = true
+rkyv.workspace = true
+datom-codec = { workspace = true, optional = true }
+protos = { workspace = true, optional = true }
+
+[[bin]]
+name = "maker-nexus"
+path = "src/bin/maker-nexus.rs"
+
+[[bin]]
+name = "maker-translator"
+path = "src/bin/maker-translator.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "maker"
+path = "src/bin/maker.rs"
+
+[[bin]]
+name = "maker-meta"
+path = "src/bin/maker-meta.rs"
+
+[[bin]]
+name = "maker-tuning"
+path = "src/bin/maker-tuning.rs"
+
+[[bin]]
+name = "maker-matrix"
+path = "src/bin/maker-matrix.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "maker-translator-matrix"
+path = "src/bin/maker-translator-matrix.rs"
+required-features = ["datom"]
+
+[lints]
+workspace = true

@@ -1,0 +1,7 @@
+Matrix
+[ maker:[ NexusName DesignDirectory CodeDirectory ] meta:[ MakingsKept GenerateTimeout ] ]
+[ Makings.⟦Making⟧
+  Kept.{ MakingsKept GenerateTimeout Makings } ]
+[]
+[]
+[ Making.{ NexusName DesignDirectory CodeDirectory } ]

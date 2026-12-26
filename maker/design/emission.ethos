@@ -1,0 +1,5 @@
+Emission
+[ maker:[ DesignDirectory CodeDirectory Unmade ] :translator:[ Timeout ] ]
+[ Generate.{ DesignDirectory Timeout } ]
+[ Generation.[ CodeDirectory Unmade ] ]
+[]

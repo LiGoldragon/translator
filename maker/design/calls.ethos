@@ -1,0 +1,17 @@
+Library
+[ maker:[ DesignDirectory CodeDirectory ]
+  :translator:[ ProcessCallable Timeout ExitCode StandardError Unstarted Stopped ProcessSignal ] ]
+[ GeneratorCall.{ DesignDirectory Timeout }
+  GeneratorExit.[
+    Made.CodeDirectory             ; 0
+    DesignNotFound                 ; 3
+    DesignRefused.StandardError    ; 4
+    FailedTool.{ ExitCode StandardError } ]    ; any other
+  GeneratorCallEnd.[
+    Untuned                        ; no generator is set
+    Unstarted
+    Stopped
+    GeneratorExit
+    ProcessSignal ] ]
+[]
+[ GeneratorCall.[ ProcessCallable ] ]

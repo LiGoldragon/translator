@@ -1,0 +1,26 @@
+[package]
+name = "translator"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/LiGoldragon/translator"
+description = "The translator library, the same for every Nexus: sockets, signal at rest, and with datom the text, the tuning and the process calls."
+publish = false
+
+[features]
+default = []
+# The translator's end: text, and the running of a process call. A Nexus takes
+# the library without it and links no text.
+datom = ["dep:datom-codec", "dep:protos", "dep:rustix", "nexus/datom"]
+
+[dependencies]
+signal.workspace = true
+nexus.workspace = true
+rkyv.workspace = true
+datom-codec = { workspace = true, optional = true }
+protos = { workspace = true, optional = true }
+rustix = { workspace = true, optional = true }
+
+[lints]
+workspace = true
