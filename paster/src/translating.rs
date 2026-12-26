@@ -9,8 +9,9 @@ use process_call_library::{
 };
 use translator::{Emittable, Tuned};
 
+use crate::call::PasteCall;
 use crate::emission::{Emission, Outcome, Paste};
-use crate::paste::{FailedTool_Data, PasteCall, PasteCallEnd, PasteExit};
+use crate::paste::{FailedTool_Data, PasteCallEnd, PasteExit};
 use crate::tuning::{Answering, Setting, Tuning};
 
 /// What the translator keeps, in the signal file that is its one argument. It

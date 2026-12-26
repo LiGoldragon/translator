@@ -1,0 +1,7 @@
+; The one call this translator makes, a type of its own.
+Library
+[ :process_call_library:[ ProcessCallable Timeout ]
+  paste:[ Text ] ]
+[ PasteCall.{ Text Timeout } ]
+[]
+[ PasteCall.[ ProcessCallable ] ]

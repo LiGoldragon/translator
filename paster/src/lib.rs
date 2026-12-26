@@ -10,6 +10,8 @@ mod generated {
     pub mod paste;
     pub mod signal;
     #[cfg(feature = "datom")]
+    pub mod call;
+    #[cfg(feature = "datom")]
     pub mod tuning;
 }
 

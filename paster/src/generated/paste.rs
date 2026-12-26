@@ -31,16 +31,6 @@ impl datom_codec::Keying for Text {
     feature = "datom",
     derive(datom_codec::Datomizable, datom_codec::Compositional)
 )]
-pub struct PasteCall {
-    pub text: Text,
-    pub timeout: process_call_library::Timeout,
-}
-#[rustfmt::skip]
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "datom",
-    derive(datom_codec::Datomizable, datom_codec::Compositional)
-)]
 pub struct FailedTool_Data {
     pub exit_code: process_call_library::ExitCode,
     pub standard_error: process_call_library::StandardError,
@@ -74,25 +64,10 @@ pub enum PasteCallEnd {
     ProcessSignal(process_call_library::ProcessSignal),
 }
 #[rustfmt::skip]
-const _: () = {
-    fn assert_pastecall_processcallable<T: process_call_library::ProcessCallable>() {}
-    let _ = assert_pastecall_processcallable::<PasteCall>;
-};
-#[rustfmt::skip]
 impl ::signal::Contracted for Text {
     const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
         ::signal::ContractDigest(-3999612322451431982i64),
         &[],
-    );
-}
-#[rustfmt::skip]
-impl ::signal::Contracted for PasteCall {
-    const CONTRACT_DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-        ::signal::ContractDigest(9069065294319517279i64),
-        &[
-            <Text as ::signal::Contracted>::CONTRACT_DIGEST,
-            <::process_call_library::Timeout as ::signal::Contracted>::CONTRACT_DIGEST,
-        ],
     );
 }
 #[rustfmt::skip]

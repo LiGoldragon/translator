@@ -9,7 +9,7 @@ mod generated {
     pub mod meta;
     pub mod signal;
     #[cfg(feature = "datom")]
-    pub mod generator;
+    pub mod call;
     #[cfg(feature = "datom")]
     pub mod tuning;
 }

@@ -1,7 +1,7 @@
+; What is pasted, and every way a paste ends: what the Nexus also reads.
 Library
-[ :process_call_library:[ ProcessCallable Timeout ExitCode StandardError Unstarted Stopped ProcessSignal ] ]
+[ :process_call_library:[ ExitCode StandardError Unstarted Stopped ProcessSignal ] ]
 [ Text.String                    ; whole, on the standard input
-  PasteCall.{ Text Timeout }
   PasteExit.[
     Delivered                    ; 0
     WrongArguments               ; 2
@@ -16,5 +16,3 @@ Library
     TextNotTakenWhole            ; and it ended with 0
     PasteExit
     ProcessSignal ] ]
-[]
-[ PasteCall.[ ProcessCallable ] ]

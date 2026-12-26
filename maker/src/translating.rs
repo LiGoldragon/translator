@@ -11,8 +11,8 @@ use process_call_library::{
 };
 use translator::{Emittable, Returned, Tuned, Writing};
 
+use crate::call::{DesignFile, Generate_Data, GeneratorCall, GeneratorRequest};
 use crate::emission::{Emission, Generate, Generation_Data, Outcome};
-use crate::generator::{DesignFile, Generate_Data, GeneratorCall, GeneratorRequest};
 use crate::signal::{CodeDirectory, Unmade};
 use crate::tuning::{Answering, Setting, Tuning};
 

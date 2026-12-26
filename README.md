@@ -33,6 +33,9 @@ The sockets, the two CLIs and the tuning CLI are the same few lines in each.
 | `maker-nexus-translator` | the path of its signal file |
 | `maker`, `maker-meta`, `maker-nexus-tune` | one datom; the socket is in `MAKER_SOCKET`, `MAKER_META_SOCKET`, `MAKER_TUNING_SOCKET` |
 
+The Nexus alone is built without datom, and has none in it:
+`cargo build -p maker --bin maker-nexus --no-default-features`.
+
 A socket that is still there from before is not removed: the program ends and
 says so.
 
@@ -43,7 +46,7 @@ With `ethos-zero` 52.0.3 on `PATH`, and its own configuration:
 ```sh
 ./generate                                   # src/generated, from the Ethos
 cargo build --workspace && cargo test --workspace
-PATH=$PWD/target/debug:$PATH
+export PATH=$PWD/target/debug:$PATH
 tries/maker.sh  NEW_DIRECTORY
 tries/paster.sh NEW_DIRECTORY …/listener/paste/listener-paste.bash
 ```
