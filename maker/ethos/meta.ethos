@@ -1,0 +1,6 @@
+Signal
+[ :nexus:[ TranslatorSocket ] ]
+[ Configure.Setting ]
+[ Configured.Setting ]
+[ MakingsKept.Integer
+  Setting.[ MakingsKept TranslatorSocket ] ]

@@ -1,0 +1,11 @@
+Library
+[ :nexus:[ Unobserved Socket ]
+  :datom_codec:[ Error ] ]
+[ TranslatorSockets.{ Socket MetaSocket.Socket TuningSocket.Socket }
+  Untranslated.[                    ; told to a CLI in place of an output
+    Unreadable.Error                ; its datom was not read: nothing was sent
+    NexusUnobserved.Unobserved ] ]  ; the Nexus gave no output
+[ Emittable.{ []
+              [ Outcome ]
+              []
+              [ emit.[ Result<Outcome Unobserved> ] ] } ]

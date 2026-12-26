@@ -1,0 +1,18 @@
+[package]
+name = "process-call-library"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+datom = ["dep:datom-codec", "signal/datom"]
+
+[dependencies]
+signal.workspace = true
+rkyv.workspace = true
+datom-codec = { workspace = true, optional = true }
+
+[lints]
+workspace = true

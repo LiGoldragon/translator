@@ -1,0 +1,16 @@
+; The translator's own Signal, on its tuning socket, and what it keeps.
+Signal
+[ :nexus:[ NexusSockets ]
+  :translator:[ TranslatorSockets ]
+  :process_call_library:[ Program Timeout ] ]
+[ Tune.Setting ]
+[ Tuned.Setting ]
+[ Generator.Program
+  CodeDirectoryName.String                  ; the code is made beside the design, under this name
+  Setting.[ Generator CodeDirectoryName Timeout ]
+  Tuning.{
+    TranslatorSockets
+    NexusSockets
+    Option<Generator>
+    CodeDirectoryName
+    Timeout } ]

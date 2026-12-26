@@ -1,0 +1,13 @@
+Signal
+[ :nexus:[ NexusSockets ]
+  :translator:[ TranslatorSockets ]
+  :process_call_library:[ Program Arguments ] ]
+[ Tune.Setting ]
+[ Tuned.Setting ]
+[ PasteProgram.Program
+  Setting.[ PasteProgram Arguments ]
+  Tuning.{
+    TranslatorSockets
+    NexusSockets
+    Option<PasteProgram>
+    Arguments } ]

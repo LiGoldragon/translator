@@ -1,0 +1,15 @@
+Signal
+[ :nexus:[ Unobserved ]
+  :process_call_library:[ ProcessReturn StandardOutput ] ]
+[ Make.{ NexusName DesignDirectory } ]
+[ Made.CodeDirectory
+  Unmade
+  Unobserved ]
+[ NexusName.String
+  DesignDirectory.String
+  CodeDirectory.String
+  Unmade.[
+    DesignNotFound
+    DesignUnreadable
+    DesignRefused.StandardOutput         ; what the generator says of it
+    GeneratorFailed.ProcessReturn ] ]    ; any other end of the generator, as it came

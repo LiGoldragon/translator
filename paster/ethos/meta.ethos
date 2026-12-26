@@ -1,0 +1,6 @@
+Signal
+[ :nexus:[ TranslatorSocket ]
+  :process_call_library:[ Timeout ] ]
+[ Configure.Setting ]
+[ Configured.Setting ]
+[ Setting.[ Timeout TranslatorSocket ] ]

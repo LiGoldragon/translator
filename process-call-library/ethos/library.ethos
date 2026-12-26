@@ -1,0 +1,37 @@
+Library
+[]
+[ Program.String
+  Argument.String
+  Arguments.⟦Argument⟧
+  StandardInput.[ Null Text.String ]
+  Milliseconds.Integer
+  Timeout.Milliseconds
+  ProcessCall.{ Program Arguments StandardInput Timeout }
+  Unstarted.[
+    NotFound NotPermitted
+    NotRunnable BeingWritten Unreadable
+    ArgumentsTooLarge
+    OutOfMemory TooManyProcesses TooManyOpenFiles ]
+  Stopped.[ TimedOut OutputTooLarge Lost ]
+  ExitCode.Integer
+  RealTimeSignal.Integer
+  ProcessSignal.[
+    Hangup Interrupt Quit Terminate Kill
+    Abort Trap IllegalInstruction ArithmeticFault
+    SegmentationFault BusFault StackFault BadSystemCall
+    BrokenPipe InputPossible PowerFailure
+    Alarm VirtualAlarm ProfilingAlarm
+    ProcessorTimeExceeded FileSizeExceeded
+    UserFirst UserSecond
+    RealTimeSignal ]
+  Ending.[ ExitCode ProcessSignal ]
+  StandardOutput.String
+  StandardError.String
+  InputTaken.[ Whole Partly ]
+  ProcessReturn.{ Ending InputTaken StandardOutput StandardError }
+  ProcessCallEnd.[ Unstarted Stopped ProcessReturn ] ]
+[ ProcessCallable.{ []
+                    [ End ]
+                    []
+                    [ call.{ [ Program ] [ ProcessCall ] }
+                      end.{ [ ProcessCallEnd ] [ End ] } ] } ]

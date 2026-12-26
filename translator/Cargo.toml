@@ -1,0 +1,26 @@
+[package]
+name = "translator"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The translator is where text is: it has no build without datom. The feature
+# is only the name the generated code asks for.
+[features]
+default = ["datom"]
+datom = []
+
+[dependencies]
+signal = { workspace = true, features = ["datom"] }
+process-call-library = { workspace = true, features = ["datom"] }
+nexus = { workspace = true, features = ["datom"] }
+datom-codec = { workspace = true, features = ["rkyv"] }
+protos.workspace = true
+rkyv.workspace = true
+libc = "0.2"
+rustix = { version = "1", features = ["event", "fs", "process"] }
+
+[lints]
+workspace = true

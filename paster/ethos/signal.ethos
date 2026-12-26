@@ -1,0 +1,7 @@
+; The paste of the Listener, alone.
+Signal
+[ :nexus:[ Unobserved ]
+  paste:[ Text PasteCallEnd ] ]
+[ Paste.Text ]
+[ Pasted.PasteCallEnd
+  Unobserved ]

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Makes every src/generated from its ethos. Run at the root, with ethos-zero on PATH.
+set -e
+for crate in process-call-library nexus translator maker paster; do
+  ethos-zero "Generate.{ [ $(ls "$PWD/$crate"/ethos/*.ethos | tr '\n' ' ')] $PWD/$crate/src/generated }"
+done

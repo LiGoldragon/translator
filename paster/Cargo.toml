@@ -1,0 +1,58 @@
+[package]
+name = "paster"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autobins = false
+
+# Without datom only the Nexus is built: it reads and writes signal alone.
+[features]
+default = ["datom"]
+datom = ["dep:translator", "dep:datom-codec", "signal/datom", "nexus/datom", "process-call-library/datom"]
+
+[dependencies]
+signal.workspace = true
+nexus.workspace = true
+process-call-library.workspace = true
+rkyv.workspace = true
+translator = { workspace = true, optional = true }
+datom-codec = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "paster-nexus"
+path = "src/bin/nexus.rs"
+
+[[bin]]
+name = "paster-nexus-translator"
+path = "src/bin/translator.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "paster-nexus-tune"
+path = "src/bin/tune.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "paster-nexus-compile"
+path = "src/bin/compile.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "paster-nexus-compile-tuning"
+path = "src/bin/compile-tuning.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "paster"
+path = "src/bin/cli.rs"
+required-features = ["datom"]
+
+[[bin]]
+name = "paster-meta"
+path = "src/bin/meta.rs"
+required-features = ["datom"]

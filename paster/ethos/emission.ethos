@@ -1,0 +1,5 @@
+Emission
+[ :process_call_library:[ Timeout ]
+  paste:[ Text PasteCallEnd ] ]
+[ Paste.{ Text Timeout } ]
+[ Pasting.PasteCallEnd ]

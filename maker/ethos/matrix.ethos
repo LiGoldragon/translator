@@ -1,0 +1,10 @@
+; What the Nexus keeps: one signal file, compiled from datom before its first start.
+Matrix
+[ :nexus:[ NexusSockets TranslatorSocket ]
+  signal:[ NexusName DesignDirectory CodeDirectory ]
+  meta:[ MakingsKept ] ]
+[ Matrix.{ NexusSockets TranslatorSocket MakingsKept Makings } ]
+[]
+[]
+[ Makings.⟦Making⟧
+  Making.{ NexusName DesignDirectory CodeDirectory } ]

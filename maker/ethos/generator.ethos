@@ -1,0 +1,11 @@
+; The one call this translator makes, a type of its own.
+Library
+[ :process_call_library:[ ProcessCallable Timeout ]
+  signal:[ CodeDirectory ] ]
+[ DesignFile.String
+  GeneratorRequest.[                        ; what ethos-zero reads, one datom
+    Generate.{ ⟦DesignFile⟧ CodeDirectory }
+    Check.DesignFile ]
+  GeneratorCall.{ ⟦DesignFile⟧ CodeDirectory Timeout } ]
+[]
+[ GeneratorCall.[ ProcessCallable ] ]

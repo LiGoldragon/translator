@@ -1,0 +1,12 @@
+; What a Nexus and its translator share.
+Library
+[ :process_call_library:[ Unstarted Stopped ] ]
+[ Socket.String                                  ; the path of a socket
+  NexusSockets.{ Socket MetaSocket.Socket }
+  TranslatorSocket.Socket                        ; where a Nexus sends its emissions
+  Rejection.[ Undecodable Untuned Unstarted ]    ; nothing was done
+  Unanswered.[ Closed Unreadable Stopped ]       ; something may have been done
+  Unobserved.[
+    Unsubmitted                                  ; nobody took it: nothing was done
+    Rejection
+    Unanswered ] ]
