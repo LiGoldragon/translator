@@ -36,8 +36,10 @@ kept=$(grep -aoE '(second|third|fourth)-nexus' "$place/matrix.signal" | sort | t
 echo "    $kept"
 [ "$kept" = 'fourth-nexus third-nexus ' ] || wrong=$((wrong + 1))
 
-echo '-- a design that is not there, and one that is refused'
+echo '-- a design that is not there, one that may not be read, and one that is refused'
 answers maker "Make.{ maker $place/absent/design }" 'Unmade.DesignNotFound'
+mkdir -m 000 "$place/closed"
+answers maker "Make.{ closed $place/closed }" 'Unmade.DesignUnreadable'
 answers maker "Make.{ refused $place/refused/design }" 'Unmade.DesignRefused.«Rejected.*'
 
 echo '-- a generator that breaks, and one that takes too long'
