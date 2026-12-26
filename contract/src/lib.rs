@@ -15,6 +15,7 @@ use signal::{
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::process::exit;
 use std::thread::{self, JoinHandle};
 
 /// One signal, said or heard on a connection.
@@ -90,13 +91,16 @@ impl Serving for Socket {
         answer: impl Fn(UnixStream) -> io::Result<()> + Clone + Send + 'static,
     ) -> io::Result<JoinHandle<()>> {
         let name = self.0;
-        let _ = fs::remove_file(name); // the socket of a run before this one
         let listener = UnixListener::bind(name)?;
         Ok(thread::spawn(move || {
-            for stream in listener.incoming() {
+            loop {
+                let (stream, _) = listener.accept().unwrap_or_else(|error| {
+                    eprintln!("{name}: {error}");
+                    exit(1)
+                });
                 let answer = answer.clone();
                 thread::spawn(move || {
-                    if let Err(error) = stream.and_then(answer) {
+                    if let Err(error) = answer(stream) {
                         eprintln!("{name}: {error}");
                     }
                 });

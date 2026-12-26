@@ -128,6 +128,7 @@ pub enum Unstarted {
 )]
 pub enum Stopped {
     TimedOut,
+    OutputTooLarge,
     Lost,
 }
 #[rustfmt::skip]
@@ -224,6 +225,6 @@ pub trait ProcessCallable {
 }
 #[rustfmt::skip]
 pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
-    ::signal::ContractDigest(8916300701306171985i64),
+    ::signal::ContractDigest(-331198221791895165i64),
     &[::nexus::DIGEST],
 );

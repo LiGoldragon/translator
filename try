@@ -15,7 +15,7 @@ maker-tune() { say maker-tune tuning "$1"; }
 paste-tune() { say paste-tune tuning "$1"; }
 paste() { printf '%s\n    ' "paste-emit '$1'"; "$bin/paste-emit" "$1" 2>&1; }
 # up <program> <socket>: starts it, and waits for its last socket
-up() { rm -f "$2"; "$bin/$1" 2>> "$1.said" & pid[$2]=$!; until [ -S "$2" ]; do sleep 0.01; done; }
+up() { rm -f "$2" "$2-meta"; "$bin/$1" 2>> "$1.said" & pid[$2]=$!; until [ -S "$2" ]; do sleep 0.01; done; }
 down() { kill "${pid[$1]}"; wait "${pid[$1]}" 2> /dev/null; }
 held() { echo "    the Matrix holds $(grep -ao '\.\./maker/code' matrix.signal | wc -l) of them"; }
 declare -A pid

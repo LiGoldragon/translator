@@ -8,6 +8,7 @@ pub use call::Calling;
 use datom_codec::{
     Actualizing, Branchable, Budget, Composing, Datomizable, Error, Path, Potential,
 };
+use nexus::{Rejection, Unobserved};
 use protos::{Compactable, Protosizable, ReaderBudget};
 use signal::{Restorable, Signal, Signalizable};
 use std::fs::{self, File};
@@ -91,8 +92,11 @@ impl Translating for UnixStream {
         Signal<E>: Restorable<E>,
         Result<E::Outcome, nexus::Unobserved>: Signalizable,
     {
-        let emission: E = self.hear()?;
-        self.say(&emission.emit())
+        let outcome = match self.hear::<E>() {
+            Ok(emission) => emission.emit(),
+            Err(_) => Err(Unobserved::Rejection(Rejection::Undecodable)),
+        };
+        self.say(&outcome)
     }
 
     fn tune<P: Worded + Signalizable>(mut self) -> io::Result<()> {

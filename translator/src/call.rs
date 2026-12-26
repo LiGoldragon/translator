@@ -1,17 +1,19 @@
 //! A program called, and every way its call can end.
 //!
-//! Its three standard streams are files in memory, not pipes: nothing has to
-//! be fed or drained while it runs, and what it leaves running holds nobody
-//! up. How far it read of its input is where that file then stands.
+//! What it reads is a file in memory: nothing has to be fed while it runs,
+//! and how far it read is where that file then stands. What it writes comes by
+//! two pipes, up to a limit; its end is its own, and what it leaves running
+//! holds nobody up.
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{MemfdFlags, memfd_create};
-use rustix::io::Errno;
+use rustix::io::{Errno, ioctl_fionbio};
 use rustix::process::{Pid, PidfdFlags, Signal, kill_process_group, pidfd_open};
 use std::fs::File;
-use std::io::{self, Read, Seek, Write};
+use std::io::{self, ErrorKind, PipeReader, Read, Seek, Write, pipe};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus};
+use std::time::{Duration, Instant};
 use translator_contract::*;
 
 pub trait Calling {
@@ -20,18 +22,22 @@ pub trait Calling {
     fn call(&self, words: &[String], input: &str, timeout: Option<Timeout>) -> ProcessCallEnd;
 }
 
+/// The most a program may write, on each of its two streams.
+const LIMIT: usize = 8 << 20;
+
 impl Calling for Program {
     fn call(&self, words: &[String], input: &str, timeout: Option<Timeout>) -> ProcessCallEnd {
         let mut running = match Running::start(self, words, input) {
             Ok(running) => running,
             Err(error) => return ProcessCallEnd::Unstarted(error.named()),
         };
-        match running
-            .end(timeout)
-            .and_then(|status| running.returned(status, input))
-        {
-            Ok(returned) => ProcessCallEnd::ProcessReturn(returned),
-            Err(stopped) => ProcessCallEnd::Stopped(stopped),
+        match running.end(timeout) {
+            Ok(status) => ProcessCallEnd::ProcessReturn(running.returned(status, input)),
+            Err(stopped) => {
+                let _ = kill_process_group(Pid::from_child(&running.child), Signal::KILL);
+                let _ = running.child.wait();
+                ProcessCallEnd::Stopped(stopped)
+            }
         }
     }
 }
@@ -39,89 +45,91 @@ impl Calling for Program {
 struct Running {
     child: Child,
     input: File,
-    output: File,
-    error: File,
+    written: [Written; 2],
 }
+
+/// One pipe, until it closes, and what came by it.
+struct Written(Option<PipeReader>, Vec<u8>);
 
 trait Run: Sized {
     fn start(program: &Program, words: &[String], input: &str) -> io::Result<Self>;
-    /// Waits for its end; past the timeout, kills it with all of its group.
+    /// Follows it to its own end, or says why it has to be killed.
     fn end(&mut self, timeout: Option<Timeout>) -> Result<ExitStatus, Stopped>;
-    fn returned(&mut self, status: ExitStatus, input: &str) -> Result<ProcessReturn, Stopped>;
+    fn returned(self, status: ExitStatus, input: &str) -> ProcessReturn;
 }
 
 impl Run for Running {
     fn start(program: &Program, words: &[String], text: &str) -> io::Result<Self> {
-        let (input, output, error) = (File::holding(text)?, File::holding("")?, File::holding("")?);
+        let mut input = File::from(memfd_create("text", MemfdFlags::CLOEXEC)?);
+        input.write_all(text.as_bytes())?;
+        input.rewind()?;
+        let ((output, to_output), (error, to_error)) = (pipe()?, pipe()?);
+        ioctl_fionbio(&output, true)?;
+        ioctl_fionbio(&error, true)?;
         let child = Command::new(&program.path.0)
             .args(program.word_vector.iter().map(|word| &word.0))
             .args(words)
             .stdin(input.try_clone()?)
-            .stdout(output.try_clone()?)
-            .stderr(error.try_clone()?)
+            .stdout(to_output)
+            .stderr(to_error)
             .process_group(0)
             .spawn()?;
+        let written = [output, error].map(|pipe| Written(Some(pipe), Vec::new()));
         Ok(Self {
             child,
             input,
-            output,
-            error,
+            written,
         })
     }
 
     fn end(&mut self, timeout: Option<Timeout>) -> Result<ExitStatus, Stopped> {
-        let process = Pid::from_child(&self.child);
-        let timeout = timeout.map(|Timeout(milliseconds)| Timespec {
-            tv_sec: milliseconds / 1000,
-            tv_nsec: milliseconds % 1000 * 1_000_000,
-        });
-        let ended = pidfd_open(process, PidfdFlags::empty())
-            .and_then(|end| poll(&mut [PollFd::new(&end, PollFlags::IN)], timeout.as_ref()));
-        if !matches!(ended, Ok(1)) {
-            let _ = kill_process_group(process, Signal::KILL);
-        }
-        let status = self.child.wait().map_err(|_| Stopped::Lost)?;
-        match ended {
-            Ok(0) => Err(Stopped::TimedOut),
-            Ok(_) => Ok(status),
-            Err(_) => Err(Stopped::Lost),
+        let ended = pidfd_open(Pid::from_child(&self.child), PidfdFlags::empty())
+            .map_err(|_| Stopped::Lost)?;
+        let deadline = timeout
+            .map(|Timeout(milliseconds)| Instant::now() + Duration::from_millis(milliseconds as _));
+        loop {
+            let left = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
+            if left == Some(Duration::ZERO) {
+                return Err(Stopped::TimedOut);
+            }
+            let left = left.map(|left| Timespec {
+                tv_sec: left.as_secs() as _,
+                tv_nsec: left.subsec_nanos() as _,
+            });
+            let mut watched = vec![PollFd::new(&ended, PollFlags::IN)];
+            let open = self.written.iter().filter_map(|written| written.0.as_ref());
+            watched.extend(open.map(|pipe| PollFd::new(pipe, PollFlags::IN)));
+            poll(&mut watched, left.as_ref()).map_err(|_| Stopped::Lost)?;
+            let over = !watched[0].revents().is_empty();
+            for Written(pipe, bytes) in &mut self.written {
+                let Some(open) = pipe else { continue };
+                let room = (LIMIT + 1 - bytes.len()) as u64;
+                match open.take(room).read_to_end(bytes) {
+                    Ok(_) if bytes.len() > LIMIT => return Err(Stopped::OutputTooLarge),
+                    Ok(_) => *pipe = None,
+                    Err(error) if error.kind() == ErrorKind::WouldBlock => {}
+                    Err(_) => return Err(Stopped::Lost),
+                }
+            }
+            if over {
+                return self.child.wait().map_err(|_| Stopped::Lost);
+            }
         }
     }
 
-    fn returned(&mut self, status: ExitStatus, input: &str) -> Result<ProcessReturn, Stopped> {
-        let read = self.input.stream_position().map_err(|_| Stopped::Lost)?;
-        Ok(ProcessReturn {
+    fn returned(mut self, status: ExitStatus, input: &str) -> ProcessReturn {
+        let [output, error] = self
+            .written
+            .map(|Written(_, bytes)| String::from_utf8_lossy(&bytes).into_owned());
+        ProcessReturn {
             ending: status.named(),
-            input_taken: if read == input.len() as u64 {
-                InputTaken::Whole
-            } else {
-                InputTaken::Partly
+            input_taken: match self.input.stream_position() {
+                Ok(read) if read == input.len() as u64 => InputTaken::Whole,
+                _ => InputTaken::Partly,
             },
-            standard_output: StandardOutput(self.output.text().map_err(|_| Stopped::Lost)?),
-            standard_error: StandardError(self.error.text().map_err(|_| Stopped::Lost)?),
-        })
-    }
-}
-
-/// A file in memory.
-trait Remembering: Sized {
-    fn holding(text: &str) -> io::Result<Self>;
-    fn text(&mut self) -> io::Result<String>;
-}
-
-impl Remembering for File {
-    fn holding(text: &str) -> io::Result<Self> {
-        let mut file = File::from(memfd_create("text", MemfdFlags::CLOEXEC)?);
-        file.write_all(text.as_bytes())?;
-        file.rewind()?;
-        Ok(file)
-    }
-
-    fn text(&mut self) -> io::Result<String> {
-        let mut bytes = Vec::new();
-        self.rewind()?;
-        self.read_to_end(&mut bytes)?;
-        Ok(String::from_utf8_lossy(&bytes).into_owned())
+            standard_output: StandardOutput(output),
+            standard_error: StandardError(error),
+        }
     }
 }
 

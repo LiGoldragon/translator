@@ -16,7 +16,7 @@ Library
     OutOfMemory
     TooManyProcesses
     TooManyOpenFiles ]
-  Stopped.[ TimedOut Lost ]                    ; it ran, and was killed: past its Timeout, or it could not be followed
+  Stopped.[ TimedOut OutputTooLarge Lost ]     ; it ran, and was killed: past its Timeout, or its output's limit, or it could not be followed
   RealTimeSignal.Integer
   ProcessSignal.[
     Hangup Interrupt Quit Terminate Kill

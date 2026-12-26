@@ -12,7 +12,9 @@ fn main() -> io::Result<()> {
     let mut stream = UnixStream::connect(socket)?;
     stream.write_all(datom.as_bytes())?;
     stream.shutdown(Shutdown::Write)?;
-    copy(&mut stream, &mut stdout())?;
+    if copy(&mut stream, &mut stdout())? == 0 {
+        return Err(io::Error::other("no answer came"));
+    }
     println!();
     Ok(())
 }
