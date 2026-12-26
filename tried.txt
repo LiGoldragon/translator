@@ -1,0 +1,128 @@
+# maker, before its start
+matrix.datom
+matrix.signal
+programs.datom
+programs.signal
+# the translator alone
+maker 'Make.{ maker ../../maker/design }'
+    Unsubmitted
+# and the Nexus
+maker 'Make.{ maker ../../maker/design }'
+    Unobserved.Rejection.Unadmitted
+maker-tune '{ Some.{ /nowhere [] } }'
+    { Some.{ /nowhere [] } }
+maker 'Make.{ maker ../../maker/design }'
+    Unobserved.Rejection.Unadmitted
+maker-tune '{ Some.{ <ethos-zero> [] } }'
+    { Some.{ <ethos-zero> [] } }
+# it makes itself, and nothing changes
+maker 'Make.{ maker ../../maker/design }'
+    Made.../../maker/code
+    the same code
+maker 'Make.{ nothing ../../nothing/design }'
+    Unmade.DesignNotFound
+maker 'Make.{ refused refused/design }'
+    Unmade.DesignRefused
+maker 'Make.{ maker }'
+    { Composition [ 1 ] Arity.{ 2 1 } }
+# what the Matrix keeps
+maker 'Make.{ again ../../maker/design }'
+    Made.../../maker/code
+maker 'Make.{ more ../../maker/design }'
+    Made.../../maker/code
+    the Matrix holds 2 of them
+maker-meta 'Configure.1'
+    Configured
+    the Matrix holds 1 of them
+# the Nexus started again
+maker 'Make.{ maker ../../maker/design }'
+    Unsubmitted
+maker-meta 'Configure.100'
+    Configured
+maker 'Make.{ maker ../../maker/design }'
+    Made.../../maker/code
+    the Matrix holds 2 of them
+# a generator that fails
+maker-tune '{ Some.{ ./failing [] } }'
+    { Some.{ ./failing [] } }
+maker 'Make.{ maker ../../maker/design }'
+    Unobserved.Unanswered
+# what the translator wrote of its calls
+Untuned
+Unread.Unstarted.NotFound
+Generated
+Rejected
+Generated
+Generated
+Generated
+Unread.ProcessReturn.{ ExitCode.7 Whole «broken
+» «» }
+# the paste
+paste-emit 'Paste.{ hello 1000 }'
+    Err.Unsubmitted
+paste-emit 'Paste.{ hello 1000 }'
+    Ok.Pasting.Untuned
+paste-tune '{ Some.{ ./delivered [] } }'
+    { Some.{ ./delivered [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.PasteExit.Delivered
+hello, you
+paste-tune '{ Some.{ ./unread [] } }'
+    { Some.{ ./unread [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.TextNotTakenWhole
+paste-tune '{ Some.{ ./two [] } }'
+    { Some.{ ./two [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.PasteExit.WrongArguments
+paste-tune '{ Some.{ ./three [] } }'
+    { Some.{ ./three [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.PasteExit.NoFocusedWindow
+paste-tune '{ Some.{ ./four [] } }'
+    { Some.{ ./four [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.PasteExit.FocusUnknown
+paste-tune '{ Some.{ ./five [] } }'
+    { Some.{ ./five [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.PasteExit.FocusMoved
+paste-tune '{ Some.{ ./failed [] } }'
+    { Some.{ ./failed [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.PasteExit.FailedTool.{ 7 «no compositor
+» }
+paste-tune '{ Some.{ ./killed [] } }'
+    { Some.{ ./killed [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.ProcessSignal.SegmentationFault
+paste-tune '{ Some.{ ./slow [] } }'
+    { Some.{ ./slow [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.Stopped.TimedOut
+3837709
+paste-tune '{ Some.{ ./leaves [] } }'
+    { Some.{ ./leaves [] } }
+paste-emit 'Paste.{ «hello, you» 1000 }'
+    Ok.Pasting.PasteExit.Delivered
+paste-tune '{ Some.{ ./text [] } }'
+    { Some.{ ./text [] } }
+paste-emit 'Paste.{ hello 1000 }'
+    Ok.Pasting.Unstarted.NotRunnable
+paste-tune '{ Some.{ ./programs.datom [] } }'
+    { Some.{ ./programs.datom [] } }
+paste-emit 'Paste.{ hello 1000 }'
+    Ok.Pasting.Unstarted.NotPermitted
+# the Listener's own program, with no compositor
+paste-tune '{ Some.{ <listener-paste> [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }'
+    { Some.{ <listener-paste> [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }
+paste-emit 'Paste.{ hello 1000 }'
+    Ok.Pasting.PasteExit.FailedTool.{ 1 «Failed to connect to a Wayland server: No such file or directory
+Note: WAYLAND_DISPLAY is unset (falling back to wayland-0)
+Note: XDG_RUNTIME_DIR is set to /run/user/1001
+Please check whether /run/user/1001/wayland-0 socket exists and is accessible.
+» }
+paste-tune '{ Some.{ <listener-paste> [] } }'
+    { Some.{ <listener-paste> [] } }
+paste-emit 'Paste.{ hello 1000 }'
+    Ok.Pasting.PasteExit.WrongArguments

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# try <ethos-zero> <listener-paste>: runs maker and the paste in a place of their own, and prints what is said and answered.
+set -u
+bin=${CARGO_TARGET_DIR:-$PWD/target}/debug generator=$1 paste=$2
+rm -rf place && mkdir -p place/maker place/paste place/config/nexus
+export XDG_CONFIG_HOME=$PWD/place/config # the generator's own configuration
+echo '{ 4096 4096 4096 }' > "$XDG_CONFIG_HOME/nexus/ethos-zero.datom"
+trap 'kill $(jobs -p) 2> /dev/null' EXIT
+
+# say <name of the CLI> <socket> <datom>
+say() { printf '%s\n    ' "$1 '$3'"; "$bin/say" "$2" "$3" 2>&1; }
+maker() { say maker translator "$1"; }
+maker-meta() { say maker-meta translator-meta "$1"; }
+maker-tune() { say maker-tune tuning "$1"; }
+paste-tune() { say paste-tune tuning "$1"; }
+paste() { printf '%s\n    ' "paste-emit '$1'"; "$bin/paste-emit" "$1" 2>&1; }
+# up <program> <socket>: starts it, and waits for its last socket
+up() { rm -f "$2"; "$bin/$1" 2>> "$1.said" & pid[$2]=$!; until [ -S "$2" ]; do sleep 0.01; done; }
+down() { kill "${pid[$1]}"; wait "${pid[$1]}" 2> /dev/null; }
+held() { echo "    the Matrix holds $(grep -ao '\.\./maker/code' matrix.signal | wc -l) of them"; }
+declare -A pid
+
+cd place/maker
+echo '# maker, before its start'
+echo '{ 2 [] }' > matrix.datom
+echo '{ None }' > programs.datom
+"$bin/maker-compile" && ls -1
+echo '# the translator alone'
+up maker-translator translator
+maker 'Make.{ maker ../../maker/design }'
+echo '# and the Nexus'
+up maker-nexus nexus
+maker 'Make.{ maker ../../maker/design }'
+maker-tune "{ Some.{ /nowhere [] } }"
+maker 'Make.{ maker ../../maker/design }'
+maker-tune "{ Some.{ $generator [] } }" | sed "s,$generator,<ethos-zero>,"
+echo '# it makes itself, and nothing changes'
+cp -r ../../maker/code before
+maker 'Make.{ maker ../../maker/design }'
+diff -r before ../../maker/code && echo '    the same code'
+maker 'Make.{ nothing ../../nothing/design }'
+mkdir -p refused/design && echo 'Signal [' > refused/design/refused.ethos
+maker 'Make.{ refused refused/design }'
+maker 'Make.{ maker }'
+echo '# what the Matrix keeps'
+maker 'Make.{ again ../../maker/design }'
+maker 'Make.{ more ../../maker/design }'
+held
+maker-meta Configure.1
+held
+echo '# the Nexus started again'
+down nexus
+maker 'Make.{ maker ../../maker/design }'
+up maker-nexus nexus
+maker-meta Configure.100
+maker 'Make.{ maker ../../maker/design }'
+held
+echo '# a generator that fails'
+printf '#!/bin/sh\necho broken; exit 7\n' > failing && chmod +x failing
+maker-tune '{ Some.{ ./failing [] } }'
+maker 'Make.{ maker ../../maker/design }'
+down translator
+down nexus
+echo '# what the translator wrote of its calls'
+cat maker-translator.said
+
+cd ../paste
+echo '# the paste'
+echo '{ None }' > programs.datom
+"$bin/paste-translator" compile
+paste 'Paste.{ hello 1000 }'
+up paste-translator translator
+paste 'Paste.{ hello 1000 }'
+stub() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod +x "$1"; paste-tune "{ Some.{ ./$1 [] } }"; paste 'Paste.{ «hello, you» 1000 }'; }
+stub delivered 'cat > pasted'
+cat pasted; echo
+stub unread 'exit 0'
+stub two 'exit 2'
+stub three 'exit 3'
+stub four 'exit 4'
+stub five 'exit 5'
+stub failed 'echo "no compositor" >&2; exit 7'
+stub killed 'kill -SEGV $$'
+stub slow 'sleep 100 & wait'
+sleep 0.1; pgrep -fx 'sleep 100' || echo '    nothing is left of it'
+stub leaves 'cat > pasted; sleep 2 &'
+echo not a program > text; chmod +x text
+paste-tune '{ Some.{ ./text [] } }'
+paste 'Paste.{ hello 1000 }'
+paste-tune '{ Some.{ ./programs.datom [] } }'
+paste 'Paste.{ hello 1000 }'
+echo "# the Listener's own program, with no compositor"
+paste-tune "{ Some.{ $paste [ --mode paste --injector wtype --chord ctrl+shift+v --settle 50 ] } }" | sed "s,$paste,<listener-paste>,"
+WAYLAND_DISPLAY= paste 'Paste.{ hello 1000 }'
+paste-tune "{ Some.{ $paste [] } }" | sed "s,$paste,<listener-paste>,"
+paste 'Paste.{ hello 1000 }'
