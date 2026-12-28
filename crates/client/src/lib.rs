@@ -14,8 +14,8 @@
 //! type: reading the text is the translator's. The invocation reads Datom,
 //! so it is compiled in under the `datom` feature, which a CLI turns on.
 //!
-//! The kinds declared in `ethos/client.ethos` are generated into
-//! `src/generated/client.rs` by ethos-zero; the flake's check refuses a
+//! The kinds declared in `logos/client.logos` are generated into
+//! `src/generated/client.rs` by logos-zero; the flake's check refuses a
 //! committed generation that differs from what the source generates.
 
 #![forbid(unsafe_code)]

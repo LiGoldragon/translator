@@ -2099,7 +2099,7 @@ rec {
       };
       "translator" = rec {
         crateName = "translator";
-        version = "0.16.0";
+        version = "0.16.1";
         edition = "2021";
         crateBin = [
           {
@@ -2158,7 +2158,7 @@ rec {
       };
       "translator-client" = rec {
         crateName = "translator-client";
-        version = "0.12.0";
+        version = "0.12.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/client; };
         libName = "translator_client";
@@ -2204,7 +2204,7 @@ rec {
       };
       "translator-contract" = rec {
         crateName = "translator-contract";
-        version = "0.9.0";
+        version = "0.9.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/contract; };
         libName = "translator_contract";
@@ -2256,7 +2256,7 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.18.0";
+        version = "0.18.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/serving; };
         libName = "translator_serving";

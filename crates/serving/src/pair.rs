@@ -5,7 +5,7 @@
 //! signal streams carry SIGTERM and SIGINT, read through handlers that every
 //! child loses at exec, and a pidfd for each child becomes readable when that
 //! child ends. The waiting is hand-written: it holds signal streams and file
-//! descriptors, which Ethos cannot name.
+//! descriptors, which Logos cannot name.
 
 use std::io::Write;
 use std::os::fd::{AsFd, OwnedFd};

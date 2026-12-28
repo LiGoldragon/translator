@@ -3,9 +3,9 @@
 
   inputs = {
     base.url = "github:LiGoldragon/build-base";
-    # The generator that checks committed Ethos projections.
-    ethos-zero = {
-      url = "github:LiGoldragon/ethos-zero/75fa8a10689914efbead641e12c85e787e719a79";
+    # The generator that checks committed Logos projections.
+    logos-zero = {
+      url = "github:LiGoldragon/logos-zero/750804a0b434367d558c5fd5ab0a198effc6ccd2";
       inputs.base.follows = "base";
     };
   };
@@ -14,7 +14,7 @@
   # committed, so evaluation imports no derivation:
   #   nix shell github:LiGoldragon/build-base#toolchain github:LiGoldragon/build-base#crate2nix -c crate2nix generate
   outputs =
-    { self, base, ethos-zero }:
+    { self, base, logos-zero }:
     let
       lib = base.inputs.nixpkgs.lib;
       arguments = {
@@ -33,7 +33,7 @@
         extraChecks =
           { pkgs, toolchain, check, doc, ... }:
           let
-            generator = ethos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
+            generator = logos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
             generated = name: declaration: committed:
               pkgs.runCommand "translator-${name}-generated" {
                 inherit generator declaration committed;
@@ -42,8 +42,8 @@
               } ''
                 export XDG_CONFIG_HOME="$configuration"
                 temporary="$(mktemp -d)"
-                "$generator/bin/ethos-zero" "Generate.{ [ $declaration ] $temporary }" | grep -q '^Generated'
-                cmp "$temporary/$(basename "$declaration" .ethos).rs" "$committed"
+                "$generator/bin/logos-zero" "Generate.{ [ $declaration ] $temporary }" | grep -q '^Generated'
+                cmp "$temporary/$(basename "$declaration" .logos).rs" "$committed"
                 touch "$out"
               '';
           in
@@ -57,12 +57,12 @@
             serving-without-text = check "translator-serving" [ "default" ];
             # translator-client's lane tests build and run without `datom`.
             client-without-datom = check "translator-client" [ "default" ];
-            identity-generated = generated "identity" ./identity.ethos ./generated/identity.rs;
-            placement-generated = generated "placement" ./placement.ethos ./generated/placement.rs;
-            unix-generated = generated "unix" ./unix.ethos ./generated/unix.rs;
-            client-generated = generated "client" ./crates/client/ethos/client.ethos ./crates/client/src/generated/client.rs;
-            contract-generated = generated "contract" ./crates/contract/ethos/contract.ethos ./crates/contract/src/generated/contract.rs;
-            serving-generated = generated "serving" ./crates/serving/ethos/serving.ethos ./crates/serving/src/generated/serving.rs;
+            identity-generated = generated "identity" ./identity.logos ./generated/identity.rs;
+            placement-generated = generated "placement" ./placement.logos ./generated/placement.rs;
+            unix-generated = generated "unix" ./unix.logos ./generated/unix.rs;
+            client-generated = generated "client" ./crates/client/logos/client.logos ./crates/client/src/generated/client.rs;
+            contract-generated = generated "contract" ./crates/contract/logos/contract.logos ./crates/contract/src/generated/contract.rs;
+            serving-generated = generated "serving" ./crates/serving/logos/serving.logos ./crates/serving/src/generated/serving.rs;
             # Every member is rustfmt-clean, as `cargo fmt --all --check` reads it
             # in development; each generated module is kept out by its
             # `#[rustfmt::skip]` and proved by its *-generated check instead.

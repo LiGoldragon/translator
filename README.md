@@ -101,15 +101,15 @@ Nexus's contracts bear the traits of `translator-contract`, `Translator` and
 `Translating` alone: it names its Nexus, then its two calls and its emission,
 the serving implements the other three for it, and its `main` is
 `TranslatorRunning::run`. `Translating` and `TranslatorRunning` are declared
-in the serving's Ethos, as its other traits are; what a lane needs of a call
-or an emission beyond what Ethos says, its input read from text, its output
+in the serving's Logos, as its other traits are; what a lane needs of a call
+or an emission beyond what Logos says, its input read from text, its output
 written as text, its outcome sent as Signal, is asked where the serving
 implements the lane.
 
 `translator-contract` is what a Nexus's own contracts bear, so the serving
 carries them and a translator writes each emission's own way of being
 emitted and nothing else. It is light, since the Nexus links it too: it takes
-nothing from this crate, and its traits are all declared in its Ethos. An
+nothing from this crate, and its traits are all declared in its Logos. An
 emission bears `Emittable`, `emit(&self) -> Result<Outcome, Unobserved>`:
 its own outcome, or how it went unobserved (`Rejection.Unadmitted` when its
 program could not be run, `Unanswered` when its return could not be read);

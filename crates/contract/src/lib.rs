@@ -29,8 +29,8 @@
 //! is compiled in only under the `process` feature, which a translator turns
 //! on and a Nexus leaves off.
 //!
-//! The kinds and the traits declared in `ethos/contract.ethos` are generated
-//! into `src/generated/contract.rs` by ethos-zero; the flake's check refuses
+//! The kinds and the traits declared in `logos/contract.logos` are generated
+//! into `src/generated/contract.rs` by logos-zero; the flake's check refuses
 //! a committed generation that differs from what the source generates.
 
 #![forbid(unsafe_code)]

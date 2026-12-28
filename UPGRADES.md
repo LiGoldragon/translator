@@ -1,5 +1,13 @@
 # Upgrades
 
+## translator 0.16.1, translator-client 0.12.1, translator-contract 0.9.1, translator-serving 0.18.1
+
+The language Ethos is named Logos. The generation is checked with
+Logos Zero 55.0.0 (`750804a`), and each `*.ethos` is now `*.logos`, a
+crate's `ethos/` directory `logos/`. No public Rust name, generated
+Rust, archive, greeting, or namespace digest changes. Nothing to do
+but repin.
+
 ## translator-client 0.12.0, translator-contract 0.9.0, translator-serving 0.18.0
 
 The whole workspace takes Nexus 0.21.0 (`ee666a1`) and Signal 20.0.0.

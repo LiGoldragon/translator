@@ -8,7 +8,7 @@
 //! answered with the outcome it emits. What a Nexus writes by hand is each
 //! emission's own way of being emitted, on the emission itself.
 //!
-//! `Translating` is declared in `ethos/serving.ethos` with the bounds Ethos
+//! `Translating` is declared in `logos/serving.logos` with the bounds Logos
 //! says: each call is [`Enveloping`], and the emission is restored and
 //! [`Emittable`]. What a lane needs beyond them is asked where the lane is
 //! implemented, below: a call carries the translator's Caller and is answered

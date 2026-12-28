@@ -1,6 +1,6 @@
 //! The errors of a place: resolving its name and directories, and preparing
 //! them for its Nexus to start. They are hand-written, apart from the
-//! placement namespace generated from `placement.ethos`, which names
+//! placement namespace generated from `placement.logos`, which names
 //! `PlacePreparationError` from here.
 
 use std::io;

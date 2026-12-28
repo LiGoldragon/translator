@@ -43,8 +43,8 @@ two calls and its emission ([`Translating`]), the serving implements the
 other three for it, and its `main` is one call ([`TranslatorRunning`])."
 )]
 //!
-//! The kinds and the traits declared in `ethos/serving.ethos` are generated
-//! into `src/generated/serving.rs` by ethos-zero; the flake's check refuses a
+//! The kinds and the traits declared in `logos/serving.logos` are generated
+//! into `src/generated/serving.rs` by logos-zero; the flake's check refuses a
 //! committed generation that differs from what the source generates.
 
 #![forbid(unsafe_code)]
