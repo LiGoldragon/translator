@@ -98,21 +98,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ethos-zero"
-version = "54.0.0"
-source = "git+https://github.com/LiGoldragon/ethos-zero?rev=75fa8a10689914efbead641e12c85e787e719a79#75fa8a10689914efbead641e12c85e787e719a79"
-dependencies = [
- "datom-codec",
- "fnv",
- "prettyplease",
- "proc-macro2",
- "protos",
- "quote",
- "rkyv",
- "syn 3.0.5",
-]
-
-[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -226,6 +211,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
+name = "logos-zero"
+version = "55.0.0"
+source = "git+https://github.com/LiGoldragon/logos-zero?rev=750804a0b434367d558c5fd5ab0a198effc6ccd2#750804a0b434367d558c5fd5ab0a198effc6ccd2"
+dependencies = [
+ "datom-codec",
+ "fnv",
+ "prettyplease",
+ "proc-macro2",
+ "protos",
+ "quote",
+ "rkyv",
+ "syn 3.0.5",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -274,11 +274,11 @@ dependencies = [
 
 [[package]]
 name = "nexus"
-version = "0.21.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=ee666a19cf9897391101625e2974cb51cc4938f5#ee666a19cf9897391101625e2974cb51cc4938f5"
+version = "0.21.1"
+source = "git+https://github.com/LiGoldragon/nexus?rev=268ca5fff1772e24c367be65074f848d4f9c5206#268ca5fff1772e24c367be65074f848d4f9c5206"
 dependencies = [
- "ethos-zero",
  "futures-util",
+ "logos-zero",
  "rkyv",
  "signal",
  "thiserror",
@@ -287,8 +287,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-exchange"
-version = "0.15.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=ee666a19cf9897391101625e2974cb51cc4938f5#ee666a19cf9897391101625e2974cb51cc4938f5"
+version = "0.15.1"
+source = "git+https://github.com/LiGoldragon/nexus?rev=268ca5fff1772e24c367be65074f848d4f9c5206#268ca5fff1772e24c367be65074f848d4f9c5206"
 dependencies = [
  "datom-codec",
  "protos",
@@ -299,8 +299,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-querying"
-version = "0.14.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=ee666a19cf9897391101625e2974cb51cc4938f5#ee666a19cf9897391101625e2974cb51cc4938f5"
+version = "0.14.1"
+source = "git+https://github.com/LiGoldragon/nexus?rev=268ca5fff1772e24c367be65074f848d4f9c5206#268ca5fff1772e24c367be65074f848d4f9c5206"
 dependencies = [
  "nexus-exchange",
  "rkyv",
@@ -309,8 +309,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-serving"
-version = "0.15.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=ee666a19cf9897391101625e2974cb51cc4938f5#ee666a19cf9897391101625e2974cb51cc4938f5"
+version = "0.15.1"
+source = "git+https://github.com/LiGoldragon/nexus?rev=268ca5fff1772e24c367be65074f848d4f9c5206#268ca5fff1772e24c367be65074f848d4f9c5206"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -621,7 +621,7 @@ dependencies = [
 
 [[package]]
 name = "translator"
-version = "0.16.1"
+version = "0.16.2"
 dependencies = [
  "datom-codec",
  "libc",
@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "translator-client"
-version = "0.12.1"
+version = "0.12.2"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -646,7 +646,7 @@ dependencies = [
 
 [[package]]
 name = "translator-contract"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "translator-serving"
-version = "0.18.1"
+version = "0.18.2"
 dependencies = [
  "datom-codec",
  "futures-channel",
