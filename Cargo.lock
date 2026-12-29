@@ -86,21 +86,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ethos-zero"
-version = "54.0.0"
-source = "git+https://github.com/LiGoldragon/ethos-zero?rev=75fa8a10689914efbead641e12c85e787e719a79#75fa8a10689914efbead641e12c85e787e719a79"
-dependencies = [
- "datom-codec",
- "fnv",
- "prettyplease",
- "proc-macro2",
- "protos",
- "quote",
- "rkyv",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -171,8 +156,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
+name = "logos-zero"
+version = "55.0.0"
+source = "git+https://github.com/LiGoldragon/logos-zero?rev=750804a0b434367d558c5fd5ab0a198effc6ccd2#750804a0b434367d558c5fd5ab0a198effc6ccd2"
+dependencies = [
+ "datom-codec",
+ "fnv",
+ "prettyplease",
+ "proc-macro2",
+ "protos",
+ "quote",
+ "rkyv",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "maker"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -204,12 +204,12 @@ dependencies = [
 
 [[package]]
 name = "nexus"
-version = "0.21.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=ee666a19cf9897391101625e2974cb51cc4938f5#ee666a19cf9897391101625e2974cb51cc4938f5"
+version = "0.21.1"
+source = "git+https://github.com/LiGoldragon/nexus?rev=268ca5fff1772e24c367be65074f848d4f9c5206#268ca5fff1772e24c367be65074f848d4f9c5206"
 dependencies = [
  "datom-codec",
- "ethos-zero",
  "futures-util",
+ "logos-zero",
  "protos",
  "rkyv",
  "signal",
@@ -219,7 +219,7 @@ dependencies = [
 
 [[package]]
 name = "paste"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "translator"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "datom-codec",
  "nexus",
@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "translator-contract"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "datom-codec",
  "nexus",

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# try <ethos-zero> <listener-paste>: runs maker and the paste in a place of their own, and prints what is said and answered.
+# try <logos-zero> <listener-paste>: runs maker and the paste in a place of their own, and prints what is said and answered.
 set -u
 bin=${CARGO_TARGET_DIR:-$PWD/target}/debug generator=$1 paste=$2
 rm -rf place && mkdir -p place/maker place/paste place/config/nexus
 export XDG_CONFIG_HOME=$PWD/place/config # the generator's own configuration
-echo '{ 4096 4096 4096 }' > "$XDG_CONFIG_HOME/nexus/ethos-zero.datom"
+echo '{ 4096 4096 4096 }' > "$XDG_CONFIG_HOME/nexus/logos-zero.datom"
 trap 'kill $(jobs -p) 2> /dev/null' EXIT
 
 # say <name of the CLI> <socket> <datom>
@@ -32,13 +32,13 @@ up maker-nexus nexus
 maker 'Make.{ maker ../../maker/design }'
 maker-tune "{ Some.{ /nowhere [] } }"
 maker 'Make.{ maker ../../maker/design }'
-maker-tune "{ Some.{ $generator [] } }" | sed "s,$generator,<ethos-zero>,"
+maker-tune "{ Some.{ $generator [] } }" | sed "s,$generator,<logos-zero>,"
 echo '# it makes itself, and nothing changes'
 cp -r ../../maker/code before
 maker 'Make.{ maker ../../maker/design }'
 diff -r before ../../maker/code && echo '    the same code'
 maker 'Make.{ nothing ../../nothing/design }'
-mkdir -p refused/design && echo 'Signal [' > refused/design/refused.ethos
+mkdir -p refused/design && echo 'Signal [' > refused/design/refused.logos
 maker 'Make.{ refused refused/design }'
 maker 'Make.{ maker }'
 echo '# what the Matrix keeps'

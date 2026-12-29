@@ -31,7 +31,7 @@ made by the tuning socket.
 ## A new translator
 
 1. Its Signal, Matrix and Emission in `design/`, and a Library of its own:
-   what its tuning sets, and its calls. `./generate <ethos-zero>` writes `code/`.
+   what its tuning sets, and its calls. `./generate <logos-zero>` writes `code/`.
 2. `emit` for its Emission, and `run` for each call: [maker's](maker/src/emit.rs),
    [the paste's](paste/src/emit.rs).
 3. A `main` that opens the sockets: [maker's](maker/src/bin/maker-translator.rs).
@@ -41,6 +41,6 @@ made by the tuning socket.
 ```sh
 cargo build -p maker                                                     # the Nexus, no text in it
 cargo build --workspace --features maker/datom,paste/datom
-./try <ethos-zero> <listener-paste>                                      # what it said: tried.txt
+./try <logos-zero> <listener-paste>                                      # what it said: tried.txt
 ./try-window <listener-paste> <niri> <sway> <foot> <mesa>                # into a real window: tried-window.txt
 ```

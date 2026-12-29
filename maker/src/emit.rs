@@ -54,13 +54,13 @@ impl Designed for DesignDirectory {
         let mut files = fs::read_dir(&self.0)?
             .map(|entry| Ok(DesignFile(entry?.path().display().to_string())))
             .collect::<io::Result<Vec<_>>>()?;
-        files.retain(|file| file.0.ends_with(".ethos"));
+        files.retain(|file| file.0.ends_with(".logos"));
         files.sort();
         Ok(files)
     }
 }
 
-/// The generator is ethos-zero, asked by one datom.
+/// The generator is logos-zero, asked by one datom.
 impl ProcessCallable for GeneratorCall {
     type End = GeneratorCallEnd;
 
