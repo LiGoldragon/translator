@@ -6,17 +6,19 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796941140,
+        "lastModified": 1796575197,
         "narHash": "sha256-d84SgLtQrdfTATod8y3PWR0qA+ed9/qyfQmW3g+8XVM=",
-        "owner": "LiGoldragon",
-        "repo": "build-base",
-        "rev": "4c0fca6e41e478eff827784d227dba87a9bab781",
-        "type": "github"
+        "ref": "refs/heads/main",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
+        "revCount": 135,
+        "type": "git",
+        "url": "https://github.com/LiGoldragon/build-base"
       },
       "original": {
-        "owner": "LiGoldragon",
-        "repo": "build-base",
-        "type": "github"
+        "ref": "refs/heads/main",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
+        "type": "git",
+        "url": "https://github.com/LiGoldragon/build-base"
       }
     },
     "fenix": {
@@ -41,27 +43,6 @@
         "type": "github"
       }
     },
-    "logos-zero": {
-      "inputs": {
-        "base": [
-          "base"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798489468,
-        "narHash": "sha256-ThLjK4zXNB88N/kt5jxMUCTwgyAhUgri5EoTuE1FQsA=",
-        "owner": "LiGoldragon",
-        "repo": "logos-zero",
-        "rev": "750804a0b434367d558c5fd5ab0a198effc6ccd2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "logos-zero",
-        "rev": "750804a0b434367d558c5fd5ab0a198effc6ccd2",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1786599213,
@@ -79,8 +60,7 @@
     },
     "root": {
       "inputs": {
-        "base": "base",
-        "logos-zero": "logos-zero"
+        "base": "base"
       }
     },
     "rust-analyzer-src": {

@@ -1,0 +1,6 @@
+#!/bin/sh
+# generate <logos-zero>: writes each crate's code from its design.
+set -e
+for crate in contract maker paste; do
+  "$1" "Generate.{ [ $(echo $PWD/$crate/design/*.logos) ] $PWD/$crate/code }"
+done

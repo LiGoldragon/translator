@@ -1,45 +1,18 @@
-[package]
-name = "translator"
-version = "0.16.2"
-rust-version = "1.89"
-edition = "2021"
+[workspace]
+members = ["contract", "translator", "maker", "paste"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# The text lanes and the pair launcher every translator shares are members of
-# their own, each one dependency set: the client end a CLI links, the serving
-# end a translator process links, and the contract end a Nexus's own contract
-# crates link. The client and the serving take this crate from git at the
-# revision the nexus crates take, so a consumer locks one revision of it; the
-# contract end takes nothing from it.
-[workspace]
-members = [".", "crates/client", "crates/contract", "crates/serving"]
-resolver = "2"
-
-[[bin]]
-name = "nexus-configure"
-path = "src/bin/nexus-configure.rs"
-required-features = ["text"]
-
-[features]
-default = []
-datom = ["dep:datom-codec", "dep:protos", "signal/datom"]
-text = ["datom"]
-unix = ["dep:libc", "dep:nix"]
-
-[dependencies]
+[workspace.dependencies]
+translator-contract = { path = "contract" }
+translator = { path = "translator" }
+nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "268ca5fff1772e24c367be65074f848d4f9c5206", default-features = false }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "96e32521f36ea84992d21f12369a21605502f339", default-features = false }
-datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "af2c61709a13ed0d6b1b708ad7ac230918fb415b", optional = true }
-protos = { git = "https://github.com/LiGoldragon/protos", rev = "ad0264ba8929758e43fd0be1cf2d79a893326d4a", optional = true }
+datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "af2c61709a13ed0d6b1b708ad7ac230918fb415b" }
+protos = { git = "https://github.com/LiGoldragon/protos", rev = "ad0264ba8929758e43fd0be1cf2d79a893326d4a" }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
-libc = { version = "0.2", optional = true }
-nix = { version = "0.30", features = ["poll", "socket"], optional = true }
-
-[target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["process", "fs"] }
-
-# The serving and client crates, and the nexus crates they take, name this
-# crate from git at the revision the nexus crates pin. Within this workspace
-# that revision is this crate itself, so the graph holds one translator.
-[patch."https://github.com/LiGoldragon/translator"]
-translator = { path = "." }
+rustix = { version = "1", features = ["event", "fs", "net", "process"] }
